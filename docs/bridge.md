@@ -42,7 +42,16 @@ imsg send-rich --chat 'iMessage;-;+15551234567' --text 'that went well' \
   --format '[{"start":10,"length":4,"styles":["bloom","bold"]}]'
 ```
 
-Formatting and text effects require macOS 15 or newer on the sending Mac, and the recipient sees the animation on iOS 18, iPadOS 18 or macOS 15 and later. Multipart messages accept a JSON array of text parts:
+Formatting and text effects require macOS 15 or newer on the sending Mac, and the recipient sees the animation on iOS 18, iPadOS 18 or macOS 15 and later.
+
+Hand a text to Messages' own Send Later with `--send-at` and an ISO 8601 time up to 14 days ahead. Messages holds the message and delivers it at that time even if `imsg` is no longer running; `imsg scheduled` lists what is waiting. Send Later takes text, formatting and a subject; replies, bubble or screen effects, attachments and rich links are refused before anything is sent. It needs macOS 15 or newer on the sending Mac.
+
+```bash
+imsg send-rich --chat 'iMessage;-;+15551234567' --text 'see you at nine' \
+  --send-at 2026-01-02T08:30:00-08:00
+```
+
+Multipart messages accept a JSON array of text parts:
 
 ```bash
 imsg send-multipart --chat 'iMessage;+;chat0000' \
