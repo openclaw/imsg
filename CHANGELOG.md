@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Animate words with Messages text effects: a `--format` range may name `big`, `small`, `shake`, `nod`, `explode`, `ripple`, `bloom` or `jitter`, and also `stretch`, `squish` or `somersault`, which Messages plays but its picker hides (macOS 15+) (thanks @abhaymettu).
+
 ## 0.21.2 - 2026-12-05
 
 **Highlights:** Keep the bridge responsive after unsafe replies, wait for downloading watch attachments, and verify CI tool downloads with a pinned checksum.
