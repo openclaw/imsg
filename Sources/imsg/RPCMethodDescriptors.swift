@@ -46,7 +46,7 @@ enum RPCDispatchRoute: Sendable, Equatable {
   case initialize, status, chatsList, chatsGet, messagesStats, messagesHistory, messagesSearch
   case messagesAfter, watchSubscribe, bridgeEventsSubscribe, watchUnsubscribe
   case send, sendTracked, sendRich, sendAttachment
-  case sendMultipart, sendSticker, messagesScheduled, pollSend, pollVote, pollUnvote
+  case sendMultipart, sendSticker, sendBalloon, messagesScheduled, pollSend, pollVote, pollUnvote
   case tapback, typing, read, messageEdit, messageUnsend, messageDelete
   case messageNotifyAnyways, messageSendStatus, chatsCreate, chatsDelete, chatsMarkUnread
   case groupRename, groupSetIcon, groupAddParticipant, groupRemoveParticipant, groupLeave
@@ -153,6 +153,9 @@ let rpcMethodDescriptors: [RPCMethodDescriptor] = [
   RPCMethodDescriptor(
     "send.sticker", route: .sendSticker, lane: .mutation, database: [.ready],
     bridge: .selector("stickerSend"), macOSOnly: true),
+  RPCMethodDescriptor(
+    "send.balloon", route: .sendBalloon, lane: .mutation,
+    bridge: .selector("extensionBalloonMessage"), macOSOnly: true),
   RPCMethodDescriptor(
     "poll.send", "messages.poll.send", route: .pollSend, lane: .mutation,
     bridge: .selector("pollPayloadMessage"), macOSOnly: true),

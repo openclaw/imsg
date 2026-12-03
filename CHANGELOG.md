@@ -8,6 +8,7 @@
 
 - Wait up to 15 seconds for downloading attachment files before emitting new attachment-enabled watch messages, preserving order and a bounded missing-file fallback (#407, thanks @prashantkamani).
 
+- Send balloons for a third-party iMessage app extension with `send-balloon` or `send.balloon`, and update one in place with `--session` and `--replace`. Apple's system extensions are refused (#415).
 - Use the shared Crabbox skill for maintainer proof instead of a vendored workflow copy; document installation and preserve repository approval rules.
 - Keep the bridge helper running when a reply targets a retracted message or a poll vote: text replies are refused as retry-safe `not_started` failures, and a request whose handler raises gets an uncertain error so later bridge requests keep running (#408, thanks @veteranbv and @josephcrivello).
 

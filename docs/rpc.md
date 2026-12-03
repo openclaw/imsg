@@ -815,6 +815,56 @@ After the caption bridge call completes, RPC polls its delivery for up to two se
 
 Retry the caption text only when `retry_safe` is `true`, which means the transport proved the operation did not start. `sent: null` is delivery-unknown: the caption may still arrive, so do not retry automatically. Never re-run `poll.send` to recover a caption because that would duplicate the poll balloon.
 
+### Extension balloons
+
+`send.balloon` sends a balloon for a third-party iMessage app extension. The
+bridge must be injected with `imsg launch`. `balloon_id` is
+`com.apple.messages.MSMessageExtensionBalloonPlugin:<TEAMID>:<bundle id>`.
+Apple's system team (`0000000000`) and `com.apple.` bundles are refused; use
+`poll.send` for polls.
+
+| Param | Meaning |
+| --- | --- |
+| `balloon_id` | Required. The extension's balloon id. |
+| `url` | Required. A `data:` or `https:` URL; the extension reads it from `MSMessage.url`. Characters that are invalid in a URL are refused, not percent-encoded. |
+| `app_name` | Required. The app name shown on the balloon. |
+| `summary` | Required. Text for notifications and for devices without the extension. |
+| `caption`, `subcaption` | Optional template text. `caption` defaults to `summary`. |
+| `session_id` | Optional session UUID. A new one is made when omitted. |
+| `replace_guid` | Optional GUID of an earlier balloon to update in place. Needs the `session_id` it was sent with; the update collapses into the original bubble. |
+
+Request:
+
+```json
+{"jsonrpc":"2.0","id":"balloon","method":"send.balloon","params":{"chat_id":42,"balloon_id":"com.apple.messages.MSMessageExtensionBalloonPlugin:ABCDE12345:com.example.app.messages","url":"data:;base64,eyJ2IjoxfQ==","app_name":"Example","summary":"Approve the import?"}}
+```
+
+Response:
+
+```json
+{"ok":true,"chat_guid":"...","guid":"...","message_id":"...","session_id":"..."}
+```
+
+`guid` and `message_id` are omitted when Messages has not exposed the new
+message yet. Keep `session_id` to update the balloon later.
+
+`replace_guid` must be a balloon in this chat, sent by you, from the same
+extension. Anything else is refused before sending (`not_started`). The session
+is not checked: a wrong `session_id` can leave a stray bubble instead of an
+update.
+
+The balloon id does not prove ownership. imsg cannot check that the caller
+owns the extension, so this can deliver a `url` to any third-party extension
+installed on the recipient's device. Extensions should treat `url` as
+untrusted input. `app_name`, `caption` and `summary` (which is also
+the notification text) are free text, so they can imitate any app, Apple's
+included; refusing Apple's bundles does not prevent that.
+
+Use exactly one of `chat_id`, `chat_identifier`, or `chat_guid`. Unknown
+parameters fail with invalid params. Status advertises the method when the
+helper reports `selectors.extensionBalloonMessage`, which needs the
+initializers for both new balloons and updates.
+
 ### Stickers
 
 `send.sticker` sends a validated image file as a sticker-attributed IMCore
