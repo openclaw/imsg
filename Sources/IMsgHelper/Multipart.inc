@@ -57,6 +57,10 @@ static NSDictionary *handleSendMultipart(NSInteger requestId, NSDictionary *para
             threadIdentifier = deriveThreadIdentifier(chat, selectedMessageGuid,
                                                       &parentMessage,
                                                       &parentItem);
+            if (!threadIdentifier.length) {
+                return errorResponseWithDisposition(requestId,
+                    @"Could not resolve reply thread; message was not sent", @"not_started");
+            }
             debugLog(@"handleSendMultipart: parent=%@ threadId=%@",
                      selectedMessageGuid, threadIdentifier ?: @"(none)");
         } else {

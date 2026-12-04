@@ -199,6 +199,25 @@ int main(void) {
         checkRefused(sendReplyV2(@"poll-vote"), @"Reply to a poll vote");
         check(threadCalls == 0, @"An associated item never reaches IMCore");
 
+        NSString *file = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
+        [@"fixture" writeToFile:file atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        for (id unsafeParent in @[retraction, vote]) {
+            parentChatItems = @[unsafeParent];
+            for (NSString *action in @[@"send-multipart", @"send-attachment"]) {
+                dispatched = nil;
+                NSDictionary *response = processV2Envelope(@{
+                    @"id": action, @"action": action,
+                    @"params": @{
+                        @"chatGuid": @"iMessage;+;reply-test", @"message": @"reply",
+                        @"selectedMessageGuid": @"parent-guid",
+                        @"parts": @[@{@"text": @"reply"}], @"filePath": file
+                    }
+                });
+                checkRefused(response, action);
+            }
+        }
+        [NSFileManager.defaultManager removeItemAtPath:file error:nil];
+
         parentChatItems = @[part(@"parent-guid")];
         threadRaises = YES;
         checkRefused(sendReplyV2(@"raising"), @"Reply whose thread derivation raises");
