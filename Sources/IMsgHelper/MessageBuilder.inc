@@ -82,9 +82,6 @@ static void applyNormalMessageThread(id message, NSString *threadIdentifier) {
 /// optional reply target (`selectedMessageGuid`), and ddScan flag.
 ///
 /// On macOS 26 `+initIMMessageWith…` returns a message whose underlying
-/// IMMessageItem has empty `bodyData`, which imagent silently drops. Try the
-/// IMMessageItem-first path first; fall back to the legacy initializer for
-/// older OSes that don't expose the modern item-construction selectors.
 /// Latest delivery date accepted for a Send Later message, matching the two
 /// weeks the Messages scheduling picker offers.
 static const NSTimeInterval kSendLaterMaxLead = 14 * 24 * 60 * 60;
@@ -102,7 +99,9 @@ static id buildScheduledIMMessage(NSAttributedString *body,
     SEL initSel = @selector(initWithSender:time:text:messageSubject:fileTransferGUIDs:flags:error:guid:subject:balloonBundleID:payloadData:expressiveSendStyleID:);
     if (!messageClass || ![messageClass instancesRespondToSelector:initSel] ||
         ![messageClass instancesRespondToSelector:@selector(setScheduleType:)] ||
-        ![messageClass instancesRespondToSelector:@selector(setScheduleState:)]) {
+        ![messageClass instancesRespondToSelector:@selector(setScheduleState:)] ||
+        ![messageClass instancesRespondToSelector:@selector(scheduleType)] ||
+        ![messageClass instancesRespondToSelector:@selector(scheduleState)]) {
         return nil;
     }
     NSArray *noTransfers = @[];
@@ -130,9 +129,16 @@ static id buildScheduledIMMessage(NSAttributedString *body,
     if (!result) return nil;
     ((void (*)(id, SEL, unsigned long long))objc_msgSend)(result, @selector(setScheduleType:), 2);
     ((void (*)(id, SEL, unsigned long long))objc_msgSend)(result, @selector(setScheduleState:), 1);
+    if (((unsigned long long (*)(id, SEL))objc_msgSend)(result, @selector(scheduleType)) != 2 ||
+        ((unsigned long long (*)(id, SEL))objc_msgSend)(result, @selector(scheduleState)) != 1) {
+        return nil;
+    }
     return result;
 }
 
+/// IMMessageItem has empty `bodyData`, which imagent silently drops. Try the
+/// IMMessageItem-first path first; fall back to the legacy initializer for
+/// older OSes that don't expose the modern item-construction selectors.
 static id buildIMMessage(NSAttributedString *body,
                          NSAttributedString *subject,
                          NSString *effectId,

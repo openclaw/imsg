@@ -59,12 +59,13 @@ static NSDictionary *handleSendMessage(NSInteger requestId, NSDictionary *params
     if (!message) message = @"";
     NSDate *sendAt = nil;
     if (sendAtValue) {
-        sendAt = [NSDate dateWithTimeIntervalSince1970:[sendAtValue doubleValue]];
-        NSTimeInterval lead = [sendAt timeIntervalSinceNow];
-        if (lead <= 0 || lead > kSendLaterMaxLead) {
+        NSTimeInterval timestamp = [sendAtValue doubleValue];
+        NSTimeInterval lead = timestamp - NSDate.date.timeIntervalSince1970;
+        if (!isfinite(timestamp) || lead <= 0 || lead > kSendLaterMaxLead) {
             return errorResponseWithDisposition(requestId,
                 @"sendAt must be in the future and at most 14 days ahead", @"not_started");
         }
+        sendAt = [NSDate dateWithTimeIntervalSince1970:timestamp];
         if (richLinkPreview || effectId.length || selectedMessageGuid.length ||
             mentions.count || clientMessageGuid.length) {
             return errorResponseWithDisposition(requestId,
@@ -89,12 +90,13 @@ static NSDictionary *handleSendMessage(NSInteger requestId, NSDictionary *params
     }
     NSString *resolvedGuid = [chat respondsToSelector:@selector(guid)] ? [chat guid] : nil;
     if (resolvedGuid.length) chatGuid = resolvedGuid;
-    if (richLinkPreview) {
+    if (richLinkPreview || sendAt) {
         NSString *serviceName = serviceNameForChat(chat, chatGuid).lowercaseString;
         if (!([serviceName isEqualToString:@"imessage"] ||
               [serviceName isEqualToString:@"imessagelite"])) {
             return errorResponseWithDisposition(requestId,
-                @"Rich links require an iMessage chat", @"not_started");
+                sendAt ? @"Send Later requires an iMessage chat" : @"Rich links require an iMessage chat",
+                @"not_started");
         }
     }
 

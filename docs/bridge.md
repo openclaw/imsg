@@ -46,7 +46,7 @@ imsg send-rich --chat 'iMessage;-;+15551234567' --text 'that went well' \
 
 Formatting and text effects require macOS 15 or newer on the sending Mac, and the recipient sees the animation on iOS 18, iPadOS 18 or macOS 15 and later.
 
-Hand a text to Messages' own Send Later with `--send-at` and an ISO 8601 time up to 14 days ahead. Messages holds the message and delivers it at that time even if `imsg` is no longer running; `imsg scheduled` lists what is waiting. Send Later takes text, formatting and a subject; replies, bubble or screen effects, attachments and rich links are refused before anything is sent. It needs macOS 15 or newer on the sending Mac.
+Hand a text to Messages' own Send Later with `--send-at` and an ISO 8601 time up to 14 days ahead. Messages holds the message and delivers it at that time even if `imsg` is no longer running; `imsg scheduled` lists what is waiting. Send Later takes text, formatting and a subject; replies, bubble or screen effects, attachments and rich links are refused before anything is sent. It needs macOS 15 or newer and an iMessage chat. Non-finite dates and helpers that cannot retain the scheduled state are refused before dispatch.
 
 ```bash
 imsg send-rich --chat 'iMessage;-;+15551234567' --text 'see you at nine' \
