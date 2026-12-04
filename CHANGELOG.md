@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Update Commander to 0.3.1 and PhoneNumberKit to 5.0.16, and verify the pinned SwiftLint archive checksum before CI installation.
+
+- Probe the v2 request queue before reusing an injected helper, so a responsive legacy timer cannot hide a stuck send queue (#408, thanks @josephcrivello).
+
+- Wait up to 15 seconds for downloading attachment files before emitting new attachment-enabled watch messages, preserving order and a bounded missing-file fallback (#407, thanks @prashantkamani).
+
 - Use the shared Crabbox skill for maintainer proof instead of a vendored workflow copy; document installation and preserve repository approval rules.
 
 ## 0.21.1 - 2026-11-15

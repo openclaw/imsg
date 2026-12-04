@@ -15,19 +15,23 @@ public struct MessageWatcherConfiguration: Sendable, Equatable {
   }
   /// When true, reaction events (tapback add/remove) are included in the stream
   public var includeReactions: Bool
+  /// Maximum wait for new-message attachment files; zero emits immediately.
+  public var attachmentWaitTimeout: TimeInterval
 
   public init(
     debounceInterval: TimeInterval = 0.25,
     fallbackPollInterval: TimeInterval? = 5,
     batchLimit: Int = 100,
     bufferLimit: Int = 256,
-    includeReactions: Bool = false
+    includeReactions: Bool = false,
+    attachmentWaitTimeout: TimeInterval = 0
   ) {
     self.debounceInterval = debounceInterval
     self.fallbackPollInterval = fallbackPollInterval
     self.batchLimit = batchLimit
     self.bufferLimit = Self.clampBufferLimit(bufferLimit)
     self.includeReactions = includeReactions
+    self.attachmentWaitTimeout = attachmentWaitTimeout
   }
 
   private static func clampBufferLimit(_ value: Int) -> Int {
@@ -84,14 +88,14 @@ public final class MessageWatcher: Sendable {
   }
 }
 
+private enum MessageYieldDecision {
+  case yield
+  case retry
+  case skip
+}
+
 private final class WatchState: @unchecked Sendable {
   private static let unresolvedChatRetryLimit = 20
-
-  private enum MessageYieldDecision {
-    case yield
-    case retry
-    case skip
-  }
 
   private let store: MessageStore
   private let chatID: Int64?
@@ -123,6 +127,7 @@ private final class WatchState: @unchecked Sendable {
   private var pending = false
   private var stopped = false
   private var unresolvedChatAttempts: [Int64: Int] = [:]
+  private var attachmentWait = AttachmentWaitState()
 
   init(
     store: MessageStore,
@@ -245,11 +250,11 @@ private final class WatchState: @unchecked Sendable {
     }
   #endif
 
-  private func schedulePoll() {
+  private func schedulePoll(after delay: TimeInterval? = nil) {
     if stopped { return }
     if pending { return }
     pending = true
-    let delay = configuration.debounceInterval
+    let delay = delay ?? configuration.debounceInterval
     queue.asyncAfter(deadline: .now() + delay) { [weak self] in
       guard let self else { return }
       if self.stopped { return }
@@ -291,6 +296,13 @@ private final class WatchState: @unchecked Sendable {
           return
         case .skip:
           continue
+        }
+        if filter.allows(message),
+          try attachmentWait.shouldWait(
+            for: message, store: store, timeout: configuration.attachmentWaitTimeout)
+        {
+          schedulePoll(after: 0.1)
+          return
         }
         cursor = max(cursor, message.rowID)
         // Commit dedupe only for rows reached after chat resolution; later rows must survive retries.

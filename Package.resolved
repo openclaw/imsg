@@ -1,13 +1,13 @@
 {
-  "originHash" : "c39b165169aafb824495e36100bbca1e0a4345e4bfe8160a5c069bb6add9a64a",
+  "originHash" : "28b79b7415bb6fb89a169efc534d73c339fd841a3495f4b6faefdff113d73947",
   "pins" : [
     {
       "identity" : "commander",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/steipete/Commander.git",
       "state" : {
-        "revision" : "3f5a3cb1f19ce7ca79fdc2111a09dfb3da200c1c",
-        "version" : "0.3.0"
+        "revision" : "e8572b84fae01c250d2d54396825a1adf052cb51",
+        "version" : "0.3.1"
       }
     },
     {
@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/PhoneNumberKit/PhoneNumberKit.git",
       "state" : {
-        "revision" : "ff40a615c71bf3e1785562c86f7e38bdea29660a",
-        "version" : "5.0.14"
+        "revision" : "77bee85ba05da94379b8863e78720a2e61472307",
+        "version" : "5.0.16"
       }
     },
     {

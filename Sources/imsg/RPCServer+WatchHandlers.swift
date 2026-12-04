@@ -37,7 +37,8 @@ extension RPCServer {
     let config = MessageWatcherConfiguration(
       debounceInterval: debounceInterval,
       bufferLimit: bufferLimit,
-      includeReactions: includeReactions
+      includeReactions: includeReactions,
+      attachmentWaitTimeout: includeAttachments ? 15 : 0
     )
     let database = try await databaseResources.require()
     let reservation: SubscriptionStore.Reservation

@@ -111,7 +111,8 @@ enum WatchCommand {
     let config = MessageWatcherConfiguration(
       debounceInterval: debounceInterval,
       batchLimit: 100,
-      includeReactions: includeReactions
+      includeReactions: includeReactions,
+      attachmentWaitTimeout: runtime.jsonOutput || showAttachments ? 15 : 0
     )
 
     let stream = streamProvider(watcher, chatID, sinceRowID, config, filter)

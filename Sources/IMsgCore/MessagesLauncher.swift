@@ -91,24 +91,17 @@ import Foundation
       return FileManager.default.fileExists(atPath: lockFile)
     }
 
-    /// Check if Messages.app is running with our dylib (lock file exists and responds to ping).
+    /// Check the ready marker and the v2 queue used by normal bridge requests.
     public func isInjectedAndReady() -> Bool {
+      isInjectedAndReady(timeout: IMsgBridgeProtocol.defaultResponseTimeout)
+    }
+
+    func isInjectedAndReady(timeout: TimeInterval) -> Bool {
       if let injectedReadyCheckOverride {
         return injectedReadyCheckOverride()
       }
-      guard hasReadyLockFile() else {
-        return false
-      }
-      do {
-        let response = try sendCommandSync(
-          action: "ping",
-          params: [:],
-          timeout: IMsgBridgeProtocol.defaultResponseTimeout
-        )
-        return response["success"] as? Bool == true
-      } catch {
-        return false
-      }
+      return IMsgBridgeClient(launcher: self, useLegacyIPC: false)
+        .pingWithoutLaunching(timeout: timeout)
     }
 
     /// Readiness check used by ensureRunning: a ready helper is only reused

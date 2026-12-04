@@ -140,11 +140,31 @@ public final class IMsgBridgeClient: Sendable {
 extension IMsgBridgeClient {
   // MARK: - v2 path
 
-  private func invokeV2(
-    action: BridgeAction,
-    params: [String: Any],
-    timeout: TimeInterval
-  ) async throws -> [String: Any] {
+  /// Probe the same queue used by sends without entering a launch path.
+  func pingWithoutLaunching(timeout: TimeInterval) -> Bool {
+    guard launcher.hasReadyLockFile(),
+      let publication = try? publishV2Request(action: .ping, params: [:])
+    else { return false }
+    let clock = ContinuousClock()
+    let deadline = clock.now + .seconds(max(0, timeout))
+    while clock.now < deadline {
+      do {
+        if let response = try readV2Response(outPath: publication.responsePath) {
+          _ = try unwrapV2Response(response, action: .ping, transport: .bridgeV2)
+          return true
+        }
+      } catch { return false }
+      Thread.sleep(forTimeInterval: 0.01)
+    }
+    // Reclaim an unclaimed ping through the normal timeout path.
+    return
+      (try? resolveInterruptedRequest(
+        publication, reason: "The bridge readiness deadline expired.")) != nil
+  }
+
+  private func publishV2Request(
+    action: BridgeAction, params: [String: Any]
+  ) throws -> BridgeRequestPublication {
     let id = idProvider()
     let envelope: [String: Any] = [
       "v": IMsgBridgeProtocol.version,
@@ -162,8 +182,8 @@ extension IMsgBridgeClient {
 
     do {
       try Task.checkCancellation()
-      try ensureDirectory(inboxDir)
-      try ensureDirectory(outboxDir)
+      try BridgeRequestDirectory.ensure(inboxDir)
+      try BridgeRequestDirectory.ensure(outboxDir)
       let payload = try JSONSerialization.data(withJSONObject: envelope, options: [])
       try payload.write(to: URL(fileURLWithPath: tmp))
       try FileManager.default.moveItem(atPath: tmp, toPath: final)
@@ -181,6 +201,19 @@ extension IMsgBridgeClient {
       responsePath: outPath
     )
     publicationObserver?(publication)
+
+    return publication
+  }
+
+  private func invokeV2(
+    action: BridgeAction,
+    params: [String: Any],
+    timeout: TimeInterval
+  ) async throws -> [String: Any] {
+    let publication = try publishV2Request(action: action, params: params)
+    let id = publication.id
+    let inboxDir = publication.inboxDirectory
+    let outPath = publication.responsePath
 
     let clock = ContinuousClock()
     let deadline = clock.now + .seconds(max(0, timeout))
@@ -449,27 +482,4 @@ extension IMsgBridgeClient {
     }
   }
 
-  private func ensureDirectory(_ path: String) throws {
-    if SecurePath.hasSymlinkComponent(path) {
-      throw IMsgBridgeError.ioError("\(path) traverses a symlink")
-    }
-    var isDir: ObjCBool = false
-    if FileManager.default.fileExists(atPath: path, isDirectory: &isDir) {
-      if isDir.boolValue { return }
-      throw IMsgBridgeError.ioError("\(path) exists and is not a directory")
-    }
-    do {
-      try FileManager.default.createDirectory(
-        atPath: path,
-        withIntermediateDirectories: true,
-        attributes: [.posixPermissions: 0o700])
-      if SecurePath.hasSymlinkComponent(path) {
-        throw IMsgBridgeError.ioError("\(path) traverses a symlink (post-mkdir)")
-      }
-    } catch let error as IMsgBridgeError {
-      throw error
-    } catch {
-      throw IMsgBridgeError.ioError("mkdir \(path): \(error.localizedDescription)")
-    }
-  }
 }

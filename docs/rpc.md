@@ -432,7 +432,7 @@ or `type: "unsent"` inside `params.message`. They reuse the original message ID/
 Only new-row notifications (where `type` is absent) advance the ROWID replay cursor;
 keep the highest processed new-row ID. See [edits and unsends](json.md#edits-and-unsends).
 
-The RPC default debounce (`500ms`) is intentionally higher than the CLI default (`250ms`). RPC's typical caller is an agent that just sent a message and is waiting for the inbound echo to settle (`is_from_me` correction, attachment metadata, …). 500ms is enough for those follow-ups to land before the message is emitted.
+The RPC default debounce (`500ms`) is intentionally higher than the CLI default (`250ms`). RPC's typical caller is an agent that just sent a message and is waiting for the inbound echo to settle (`is_from_me` correction, attachment metadata, …). 500ms is enough for those follow-ups to land before the message is emitted. When `attachments` is true, new messages also wait up to 15 seconds for attachment files to appear. This preserves row order and emits each message once; unavailable files at the deadline retain `missing: true`. Subscriptions without attachment metadata do not wait.
 
 Like the CLI watch, RPC watch backs filesystem events with a low-frequency poll so a missed event or a rotated SQLite sidecar doesn't leave the subscription silent.
 
