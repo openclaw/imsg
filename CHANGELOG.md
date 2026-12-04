@@ -5,6 +5,8 @@
 - Use the shared Crabbox skill for maintainer proof instead of a vendored workflow copy; document installation and preserve repository approval rules.
 - Keep the bridge helper running when a reply targets a retracted message or a poll vote: text replies are refused as retry-safe `not_started` failures, and a request whose handler raises gets an uncertain error so later bridge requests keep running (#408, thanks @veteranbv and @josephcrivello).
 
+- Animate words with Messages text effects: a `--format` range may name `big`, `small`, `shake`, `nod`, `explode`, `ripple`, `bloom` or `jitter`, and also `stretch`, `squish` or `somersault`, which Messages plays but its picker hides (macOS 15+) (thanks @abhaymettu).
+
 ## 0.21.1 - 2026-11-15
 
 **Highlights:** Restore tracked SMS and RCS delivery, verify recovered attachment receipts, and read custom emoji reactions accurately.
