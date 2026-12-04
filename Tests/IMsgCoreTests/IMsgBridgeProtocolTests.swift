@@ -8,6 +8,8 @@ struct IMsgBridgeProtocolTests {
   @Test
   func actionRawValuesMatchDylibVocabulary() {
     #expect(BridgeAction.sendMessage.rawValue == "send-message")
+    #expect(BridgeAction.sendScheduledMessage.rawValue == "send-scheduled-message")
+    #expect(BridgeAction.sendScheduledMessage.isMutation)
     #expect(BridgeAction.sendSticker.rawValue == "send-sticker")
     #expect(BridgeAction.sendRichLink.rawValue == "send-rich-link")
     #expect(BridgeAction.sendPoll.rawValue == "send-poll")
@@ -133,6 +135,7 @@ struct IMsgBridgeProtocolTests {
 
     for action in [
       BridgeAction.sendMessage,
+      .sendScheduledMessage,
       .sendRichLink,
       .sendMultipart,
       .sendAttachment,

@@ -112,6 +112,18 @@ int main(void) {
                          @"non-finite delivery dates are refused");
         }
 
+        NSDictionary *missingTime = dispatchAction(1, @"send-scheduled-message", @{@"chatGuid": chat});
+        check([missingTime[@"delivery_disposition"] isEqualToString:@"not_started"],
+              @"the scheduling action requires a delivery time");
+        NSDictionary *wrongAction = dispatchAction(1, @"send-message",
+            @{@"chatGuid": chat, @"message": @"later", @"sendAt": @(now + 600)});
+        check([wrongAction[@"delivery_disposition"] isEqualToString:@"not_started"],
+              @"ordinary sends cannot accept a scheduled delivery time");
+        NSDictionary *pastScheduled = dispatchAction(1, @"send-scheduled-message",
+            @{@"chatGuid": chat, @"message": @"late", @"sendAt": @(now - 60)});
+        check([pastScheduled[@"error"] isEqualToString:@"sendAt must be in the future and at most 14 days ahead"],
+              @"the scheduling action reaches the validated scheduled-message handler");
+
         NSDate *when = [NSDate dateWithTimeIntervalSince1970:1900000000];
         NSAttributedString *body = buildPlainAttributed(@"see you at nine", 0);
         SendLaterMessage *m = buildScheduledIMMessage(body, nil, when);

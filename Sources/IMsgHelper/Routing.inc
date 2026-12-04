@@ -17,7 +17,16 @@ static NSDictionary* dispatchAction(NSInteger legacyId, NSString *action,
         return successResponse(legacyId, @{@"pong": @YES});
     }
     // v2 actions
+    if ([action isEqualToString:@"send-scheduled-message"]) {
+        if (!params[@"sendAt"]) {
+            return errorResponseWithDisposition(legacyId, @"Missing scheduled delivery time", @"not_started");
+        }
+        return handleSendMessage(legacyId, params);
+    }
     if ([action isEqualToString:@"send-message"]) {
+        if (params[@"sendAt"]) {
+            return errorResponseWithDisposition(legacyId, @"Use send-scheduled-message for Send Later", @"not_started");
+        }
         if (params[@"richLinkPreview"] || params[@"richLinkURL"]) {
             return errorResponse(legacyId, @"Use send-rich-link for URL previews");
         }

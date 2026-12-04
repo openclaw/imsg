@@ -31,7 +31,8 @@ public enum IMsgBridgeProtocol {
 
   public static func defaultResponseTimeout(for action: BridgeAction) -> TimeInterval {
     switch action {
-    case .sendMessage, .sendRichLink, .sendMultipart, .sendAttachment, .sendSticker, .sendPoll,
+    case .sendMessage, .sendScheduledMessage, .sendRichLink, .sendMultipart, .sendAttachment,
+      .sendSticker, .sendPoll,
       .sendPollVote, .sendPollUnvote, .sendReaction, .createChat, .shareNickname,
       .setPersonalNickname:
       return defaultSendResponseTimeout
@@ -63,6 +64,7 @@ public enum BridgeAction: String, Sendable, CaseIterable {
 
   // Send
   case sendMessage = "send-message"
+  case sendScheduledMessage = "send-scheduled-message"
   case sendRichLink = "send-rich-link"
   case sendMultipart = "send-multipart"
   case sendAttachment = "send-attachment"
