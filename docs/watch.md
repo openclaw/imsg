@@ -3,7 +3,7 @@ title: Watch
 description: "Stream new messages, edits, and unsends with filesystem-event triggers and a poll-based fallback."
 ---
 
-`imsg watch` follows `chat.db` and emits each new message as soon as Messages writes it. It's the right primitive for agents, dashboards, notifiers, and anything that wants near-real-time inbound.
+`imsg watch` follows `chat.db` and emits each new message after Messages writes it. It's the right primitive for agents, dashboards, notifiers, and anything that wants near-real-time inbound.
 
 ## Stream all chats
 
@@ -78,6 +78,8 @@ Reaction events extend the message object with:
 imsg watch --chat-id 42 --attachments --json
 imsg watch --chat-id 42 --attachments --convert-attachments --json
 ```
+
+JSON output and `--attachments` wait up to 15 seconds for a new message's attachment files to appear. This covers downloads that finish after the database row arrives. Later messages stay in row order during that wait. If a file is still unavailable at the deadline, the message is emitted once with `missing: true`; refresh its history later if needed. Text-only human output does not wait.
 
 Attachment metadata is reported the same way as [`history`](history.md). `--convert-attachments` requires `ffmpeg` on `PATH`; see [Attachments](attachments.md).
 
