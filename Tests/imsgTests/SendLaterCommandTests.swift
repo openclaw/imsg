@@ -20,7 +20,7 @@ func sendRichSendAtPassesTheDeliveryTimeToTheBridge() async throws {
   var capturedAction: BridgeAction?
   var capturedParams: [String: Any] = [:]
 
-  _ = try await StdoutCapture.capture {
+  let (output, _) = try await StdoutCapture.capture {
     try await SendRichCommand.run(
       values: values,
       runtime: RuntimeOptions(parsedValues: values),
@@ -28,11 +28,13 @@ func sendRichSendAtPassesTheDeliveryTimeToTheBridge() async throws {
         capturedAction = action
         capturedParams = params
         return ["messageGuid": "scheduled-guid", "sendAt": 1_900_000_000]
-      }
+      },
+      storeFactory: { _ in throw NSError(domain: "FixtureNoDatabase", code: 1) }
     )
   }
 
-  #expect(capturedAction == .sendMessage)
+  #expect(output.contains("send-rich: scheduled"))
+  #expect(capturedAction == .sendScheduledMessage)
   #expect(capturedParams["sendAt"] as? Double == 1_900_000_000)
   #expect(capturedParams["message"] as? String == "see you at nine")
 }
@@ -74,4 +76,27 @@ func sendRichSendAtRefusesAttachments() async throws {
     )
   }
   #expect(!bridgeCalled)
+}
+
+@Test
+func sendRichSendAtCannotFallBackToImmediateDeliveryOnAnOlderHelper() async throws {
+  let values = sendLaterValues(["sendAt": ["2030-03-17T17:46:40Z"]])
+  var sentImmediately = false
+  _ = try await StdoutCapture.capture {
+    await #expect(throws: BridgeOutput.EmittedError.self) {
+      try await SendRichCommand.run(
+        values: values,
+        runtime: RuntimeOptions(parsedValues: values),
+        invokeBridge: { action, _ in
+          if action == .sendMessage {
+            sentImmediately = true
+            return ["messageGuid": "unexpected-immediate-send"]
+          }
+          throw IMsgBridgeError.dylibReturnedError("Unknown action: \(action.rawValue)")
+        },
+        storeFactory: { _ in throw NSError(domain: "FixtureNoDatabase", code: 1) }
+      )
+    }
+  }
+  #expect(!sentImmediately)
 }

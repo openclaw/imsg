@@ -167,7 +167,12 @@ enum SendRichCommand {
 
     do {
       let sentAt = Date()
-      let action: BridgeAction = preparedRichLink == nil ? .sendMessage : .sendRichLink
+      let action: BridgeAction
+      if params["sendAt"] != nil {
+        action = .sendScheduledMessage
+      } else {
+        action = preparedRichLink == nil ? .sendMessage : .sendRichLink
+      }
       let data = try await invokeBridge(action, params)
       let enriched = try await enrichedSentMessageResponse(
         data,
@@ -179,7 +184,12 @@ enum SendRichCommand {
         storeFactory: storeFactory
       )
       let guid = (enriched["messageGuid"] as? String) ?? ""
-      let summary = guid.isEmpty ? "send-rich: queued" : "send-rich: sent (guid=\(guid))"
+      let summary: String
+      if action == .sendScheduledMessage {
+        summary = guid.isEmpty ? "send-rich: scheduled" : "send-rich: scheduled (guid=\(guid))"
+      } else {
+        summary = guid.isEmpty ? "send-rich: queued" : "send-rich: sent (guid=\(guid))"
+      }
       BridgeOutput.emit(enriched, runtime: runtime, summary: summary)
     } catch {
       BridgeOutput.emitError(String(describing: error), runtime: runtime)
