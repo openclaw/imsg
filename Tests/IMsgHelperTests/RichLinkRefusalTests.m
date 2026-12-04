@@ -89,7 +89,7 @@ static NSDictionary *richLinkParams(NSDictionary *overrides) {
 
 int main(void) {
     @autoreleasepool {
-        // These three refusals happen before a rich link is built or sent.
+        // These refusals happen before a rich link is built or sent.
         // The response has to say nothing started, or a retry looks unsafe.
         checkNotStarted(
             handleSendMessage(1, richLinkParams(@{
@@ -105,6 +105,13 @@ int main(void) {
             handleSendMessage(3, richLinkParams(@{})),
             @"Rich links require an iMessage chat",
             @"A rich link on a live SMS chat was not started");
+
+        checkNotStarted(
+            dispatchAction(4, @"send-scheduled-message", richLinkParams(@{
+                @"sendAt": @([NSDate.date timeIntervalSince1970] + 600)
+            })),
+            @"Send Later supports text, formatting and a subject only",
+            @"A scheduled send cannot bypass rich-link refusal");
 
         printf("Bridge rich-link refusal tests: %lu failure(s)\n", (unsigned long)failures);
         return failures ? 1 : 0;
