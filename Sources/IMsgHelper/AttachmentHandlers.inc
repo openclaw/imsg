@@ -49,6 +49,22 @@ static NSDictionary *handleSendAttachment(NSInteger requestId, NSDictionary *par
 
     BOOL dispatchAttempted = NO;
     @try {
+        id parentMessage = nil;
+        id parentItem = nil;
+        NSString *threadIdentifier = nil;
+        if (selectedMessageGuid.length) {
+            threadIdentifier = deriveThreadIdentifier(chat, selectedMessageGuid,
+                                                      &parentMessage,
+                                                      &parentItem);
+            if (!threadIdentifier.length) {
+                return notStartedResponse(requestId, @"Could not resolve reply thread; message was not sent");
+            }
+            debugLog(@"handleSendAttachment: parent=%@ threadId=%@",
+                     selectedMessageGuid, threadIdentifier ?: @"(none)");
+        } else {
+            clearThreadContextForChat(chat, nil);
+        }
+
         NSString *prepErr = nil;
         IMFileTransfer *transfer = prepareOutgoingTransfer(
             fileURL, filename, chatGuid, IMsgOutgoingTransferKindAttachment,
@@ -69,18 +85,7 @@ static NSDictionary *handleSendAttachment(NSInteger requestId, NSDictionary *par
             ? buildPlainAttributed(subject, 0)
             : nil;
         long long associatedType = selectedMessageGuid.length ? 100 : 0;
-        id parentMessage = nil;
-        id parentItem = nil;
-        NSString *threadIdentifier = nil;
-        if (selectedMessageGuid.length) {
-            threadIdentifier = deriveThreadIdentifier(chat, selectedMessageGuid,
-                                                      &parentMessage,
-                                                      &parentItem);
-            debugLog(@"handleSendAttachment: parent=%@ threadId=%@",
-                     selectedMessageGuid, threadIdentifier ?: @"(none)");
-        } else {
-            clearThreadContextForChat(chat, nil);
-        }
+
 
         id imMessage = buildIMMessage(body, subjectAttr, effectId, threadIdentifier,
                                       parentItem,
