@@ -1,10 +1,13 @@
 #import <Foundation/Foundation.h>
 
 static BOOL ignoreScheduleState;
+static BOOL ignoreBodyData;
+static BOOL loseWrappedBody;
 static NSString *fixtureService;
 
 static Class sendLaterClass(NSString *name) {
     if ([name isEqualToString:@"IMChatRegistry"] && fixtureService) return NSClassFromString(@"SendLaterRegistry");
+    if ([name isEqualToString:@"IMMessageItem"]) return NSClassFromString(@"SendLaterItem");
     if ([name isEqualToString:@"IMMessage"]) return NSClassFromString(@"SendLaterMessage");
     if ([name hasPrefix:@"IM"] || [name hasPrefix:@"IDS"]) return Nil;
     return NSClassFromString(name);
@@ -24,26 +27,42 @@ static void check(BOOL ok, NSString *message) {
     }
 }
 
-// Records what the scheduled builder hands IMCore's initializer and setters.
-@interface SendLaterMessage : NSObject
+// Model item-first construction and the persistent payload read by imagent.
+@interface SendLaterItem : NSObject
 @property NSDate *time;
-@property NSAttributedString *text;
+@property NSAttributedString *body;
+@property (nonatomic) NSData *bodyData;
 @property unsigned long long scheduleType;
 @property (nonatomic) unsigned long long scheduleState;
 @end
-@implementation SendLaterMessage
+@implementation SendLaterItem
 - (void)setScheduleState:(unsigned long long)value { _scheduleState = ignoreScheduleState ? 0 : value; }
-- (id)initWithSender:(id)sender time:(NSDate *)time text:(NSAttributedString *)text
-     messageSubject:(id)messageSubject fileTransferGUIDs:(NSArray *)transfers
-              flags:(unsigned long long)flags error:(id)error guid:(NSString *)guid
-            subject:(id)subject balloonBundleID:(id)balloon payloadData:(id)data
- expressiveSendStyleID:(id)effect {
-    if ((self = [super init])) {
-        _time = time;
-        _text = text;
-    }
+- (void)setBodyData:(NSData *)value { _bodyData = ignoreBodyData ? nil : value; }
+- (id)initWithSender:(id)sender time:(NSDate *)time body:(NSAttributedString *)body
+         attributes:(id)attributes fileTransferGUIDs:(id)transfers
+              flags:(unsigned long long)flags error:(id)error guid:(id)guid
+   threadIdentifier:(id)thread {
+    if ((self = [super init])) { _time = time; _body = body; }
     return self;
 }
+@end
+
+@interface SendLaterMessage : NSObject
+@property SendLaterItem *item;
+@end
+@implementation SendLaterMessage
++ (id)messageFromIMMessageItem:(SendLaterItem *)item sender:(id)sender subject:(id)subject {
+    SendLaterMessage *message = [self new];
+    message.item = item;
+    if (loseWrappedBody) item.bodyData = nil;
+    return message;
+}
+- (NSDate *)time { return self.item.time; }
+- (NSAttributedString *)text { return self.item.body; }
+- (NSData *)bodyData { return self.item.bodyData; }
+- (unsigned long long)scheduleType { return self.item.scheduleType; }
+- (unsigned long long)scheduleState { return self.item.scheduleState; }
+- (id)_imMessageItem { return self.item; }
 @end
 
 @interface SendLaterRegistry : NSObject
@@ -101,6 +120,7 @@ int main(void) {
         check(m.scheduleType == 2 && m.scheduleState == 1,
               @"the message is marked scheduled (type 2, state 1) as Apple's constructor does");
         check([m.text.string isEqualToString:@"see you at nine"], @"the body is kept");
+        check(m.bodyData.length > 0, @"the scheduled payload has persisted body data");
 
         fixtureService = @"SMS";
         checkRefused(@{@"chatGuid": chat, @"message": @"later", @"sendAt": @(now + 600)},
@@ -110,6 +130,15 @@ int main(void) {
         ignoreScheduleState = YES;
         check(buildScheduledIMMessage(body, nil, when) == nil,
               @"a framework that ignores the schedule marker cannot send immediately");
+
+        ignoreScheduleState = NO;
+        ignoreBodyData = YES;
+        check(buildScheduledIMMessage(body, nil, when) == nil,
+              @"a framework that drops body data refuses scheduling");
+        ignoreBodyData = NO;
+        loseWrappedBody = YES;
+        check(buildScheduledIMMessage(body, nil, when) == nil,
+              @"body data must survive the message wrap");
 
         if (failures) return 1;
         printf("SendLaterTests passed\n");
