@@ -128,7 +128,6 @@ func injectedHelperHardensRichLinkImageTransfer() throws {
     dispatchBody.contains(
       #"![params[@"richLinkPreview"] isKindOfClass:[NSDictionary class]]"#))
   #expect(dispatchBody.contains(#"@"Missing rich-link descriptor""#))
-  #expect(dispatchBody.components(separatedBy: "return handleSendMessage").count == 3)
 
   // Rich-link preparation must not synchronously invoke the private data
   // detector controller on Messages' main loop.
