@@ -95,6 +95,7 @@ static const NSTimeInterval kSendLaterMaxLead = 14 * 24 * 60 * 60;
 static id buildScheduledIMMessage(NSAttributedString *body,
                                   NSAttributedString *subject,
                                   NSDate *sendAt) {
+    if (NSProcessInfo.processInfo.operatingSystemVersion.majorVersion < 15) return nil;
     Class messageClass = NSClassFromString(@"IMMessage");
     SEL initSel = @selector(initWithSender:time:text:messageSubject:fileTransferGUIDs:flags:error:guid:subject:balloonBundleID:payloadData:expressiveSendStyleID:);
     if (!messageClass || ![messageClass instancesRespondToSelector:initSel] ||
