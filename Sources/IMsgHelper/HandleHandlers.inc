@@ -1,3 +1,5 @@
+static NSTimeInterval idsQueryTimeout = 10;
+
 static NSDictionary *handleCheckIMessageAvailability(NSInteger requestId, NSDictionary *params) {
     NSString *address = params[@"address"];
     NSString *aliasType = params[@"aliasType"] ?: @"phone";
@@ -39,8 +41,20 @@ static NSDictionary *handleCheckIMessageAvailability(NSInteger requestId, NSDict
             ((void (*)(id, SEL, id, id, id, id, id))objc_msgSend)(
                 ctrl, refreshSel, @[destination], @"com.apple.madrid", @"imsg-bridge",
                 dispatch_queue_create("imsg.ids-query", DISPATCH_QUEUE_SERIAL), completion);
-            if (dispatch_semaphore_wait(answered, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC))) {
-                return errorResponse(requestId, @"IDS did not answer the availability check within 10 seconds");
+            // Requests arrive on Messages' main run loop; keep it running until IDS answers.
+            NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:idsQueryTimeout];
+            while (dispatch_semaphore_wait(answered, DISPATCH_TIME_NOW)) {
+                if ([deadline timeIntervalSinceNow] <= 0) {
+                    return errorResponse(requestId, [NSString stringWithFormat:
+                        @"IDS did not answer within %g seconds; check the Messages account and connection, then retry",
+                        idsQueryTimeout]);
+                }
+                NSDate *nextCheck = [NSDate dateWithTimeIntervalSinceNow:0.05];
+                if ([NSThread isMainThread]) {
+                    [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:nextCheck];
+                } else {
+                    [NSThread sleepForTimeInterval:0.05];
+                }
             }
         } else if ([ctrl respondsToSelector:privateSel]) {
             status = ((NSInteger (*)(id, SEL, id, id, id))objc_msgSend)(

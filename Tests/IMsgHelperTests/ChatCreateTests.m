@@ -34,6 +34,10 @@ static NSString *unvendableAddress;
 static NSDictionary *canonicalAddresses;
 static BOOL accountAvailable;
 static BOOL queryThrows;
+static NSDictionary *cachedAvailability;
+static BOOL refreshMissing;
+static BOOL refreshSilent;
+static NSTimeInterval refreshDelay;
 static BOOL secondaryLookup;
 static NSUInteger failures;
 
@@ -97,12 +101,20 @@ static TestHandle *testHandle(NSString *address, NSString *service) {
 
 @implementation IDSIDQueryController
 + (instancetype)sharedInstance { return [self new]; }
+- (BOOL)respondsToSelector:(SEL)selector {
+    if (refreshMissing &&
+        selector == @selector(forceRefreshIDStatusForDestinations:service:listenerID:queue:completionBlock:)) {
+        return NO;
+    }
+    return [super respondsToSelector:selector];
+}
 // Like IDS on a real Mac, the cache holds nothing for an address this listener never queried;
 // only a refresh asks IDS.
 - (NSInteger)_currentIDStatusForDestination:(NSString *)destination
                                     service:(NSString *)service
                                  listenerID:(NSString *)listenerID {
-    return 0;
+    [queriedDestinations addObject:destination];
+    return [cachedAvailability[destination] integerValue];
 }
 - (void)forceRefreshIDStatusForDestinations:(NSArray *)destinations
                                     service:(NSString *)service
@@ -113,8 +125,11 @@ static TestHandle *testHandle(NSString *address, NSString *service) {
     NSCAssert([service isEqual:@"com.apple.madrid"], @"Must query the iMessage service");
     NSString *destination = destinations.firstObject;
     [queriedDestinations addObject:destination];
+    if (refreshSilent) return;
     NSNumber *status = availability[destination] ?: @0;
-    dispatch_async(queue, ^{ completion(@{destination: status}); });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(refreshDelay * NSEC_PER_SEC)), queue, ^{
+        completion(@{destination: status});
+    });
 }
 @end
 
@@ -130,6 +145,10 @@ static void resetFixture(void) {
     canonicalAddresses = @{};
     accountAvailable = YES;
     queryThrows = NO;
+    cachedAvailability = @{};
+    refreshMissing = NO;
+    refreshSilent = NO;
+    refreshDelay = 0;
     secondaryLookup = NO;
 }
 
@@ -214,6 +233,34 @@ int main(void) {
         registeredHandles[addresses[0]] = testHandle(addresses[0], @"iMessage");
         queryThrows = YES;
         checkFailure(createChat(@[addresses[0]]), @"IDS errors must stop chat creation");
+
+        resetFixture();
+        refreshMissing = YES;
+        cachedAvailability = @{@"tel:+15550100101": @1};
+        result = createChat(@[addresses[0]]);
+        check([result[@"success"] boolValue], @"Without the refresh selector, a cached status still confirms");
+        resetFixture();
+        refreshMissing = YES;
+        checkFailure(createChat(@[addresses[1]]), @"Without the refresh selector, an empty cache stays unconfirmed");
+
+        resetFixture();
+        refreshSilent = YES;
+        idsQueryTimeout = 0.05;
+        result = createChat(@[addresses[0]]);
+        idsQueryTimeout = 10;
+        checkFailure(result, @"An unanswered IDS refresh must fail instead of hanging");
+        check([result[@"error"] containsString:@"did not answer"] &&
+              [result[@"error"] containsString:@"then retry"],
+              @"A timeout says IDS did not answer and what to do next");
+        check(chatHandles == nil, @"A timed-out check must not create a chat");
+
+        resetFixture();
+        refreshDelay = 0.2;
+        __block BOOL mainRunLoopRan = NO;
+        dispatch_async(dispatch_get_main_queue(), ^{ mainRunLoopRan = YES; });
+        result = createChat(@[addresses[0]]);
+        check([result[@"success"] boolValue], @"A slow IDS answer still confirms the recipient");
+        check(mainRunLoopRan, @"Messages' main run loop must keep running while IDS answers");
 
         resetFixture();
         registeredHandles[addresses[0]] = testHandle(addresses[0], @"iMessage");
