@@ -97,13 +97,24 @@ static TestHandle *testHandle(NSString *address, NSString *service) {
 
 @implementation IDSIDQueryController
 + (instancetype)sharedInstance { return [self new]; }
+// Like IDS on a real Mac, the cache holds nothing for an address this listener never queried;
+// only a refresh asks IDS.
 - (NSInteger)_currentIDStatusForDestination:(NSString *)destination
                                     service:(NSString *)service
                                  listenerID:(NSString *)listenerID {
+    return 0;
+}
+- (void)forceRefreshIDStatusForDestinations:(NSArray *)destinations
+                                    service:(NSString *)service
+                                 listenerID:(NSString *)listenerID
+                                      queue:(dispatch_queue_t)queue
+                            completionBlock:(void (^)(NSDictionary *response))completion {
     if (queryThrows) [NSException raise:@"TestQueryFailure" format:@"IDS lookup failed"];
     NSCAssert([service isEqual:@"com.apple.madrid"], @"Must query the iMessage service");
+    NSString *destination = destinations.firstObject;
     [queriedDestinations addObject:destination];
-    return [availability[destination] integerValue];
+    NSNumber *status = availability[destination] ?: @0;
+    dispatch_async(queue, ^{ completion(@{destination: status}); });
 }
 @end
 

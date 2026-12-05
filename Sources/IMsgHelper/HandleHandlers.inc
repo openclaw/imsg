@@ -23,10 +23,26 @@ static NSDictionary *handleCheckIMessageAvailability(NSInteger requestId, NSDict
         if (![destination hasPrefix:@"mailto:"]) destination = [@"mailto:" stringByAppendingString:destination];
     }
 
-    NSInteger status = 0;
+    __block NSInteger status = 0;
     @try {
+        // The current-status selectors only read IDS's cache, which is empty for an address this
+        // listener never queried, so every first contact came back unknown. Ask IDS instead.
+        SEL refreshSel = @selector(forceRefreshIDStatusForDestinations:service:listenerID:queue:completionBlock:);
         SEL privateSel = @selector(_currentIDStatusForDestination:service:listenerID:);
-        if ([ctrl respondsToSelector:privateSel]) {
+        if ([ctrl respondsToSelector:refreshSel]) {
+            dispatch_semaphore_t answered = dispatch_semaphore_create(0);
+            void (^completion)(NSDictionary *) = ^(NSDictionary *response) {
+                id value = response[destination] ?: response.allValues.firstObject;
+                if ([value respondsToSelector:@selector(integerValue)]) status = [value integerValue];
+                dispatch_semaphore_signal(answered);
+            };
+            ((void (*)(id, SEL, id, id, id, id, id))objc_msgSend)(
+                ctrl, refreshSel, @[destination], @"com.apple.madrid", @"imsg-bridge",
+                dispatch_queue_create("imsg.ids-query", DISPATCH_QUEUE_SERIAL), completion);
+            if (dispatch_semaphore_wait(answered, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC))) {
+                return errorResponse(requestId, @"IDS did not answer the availability check within 10 seconds");
+            }
+        } else if ([ctrl respondsToSelector:privateSel]) {
             status = ((NSInteger (*)(id, SEL, id, id, id))objc_msgSend)(
                 ctrl, privateSel, destination, @"com.apple.madrid", @"imsg-bridge");
         } else {
