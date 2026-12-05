@@ -2,14 +2,19 @@
 
 ## Unreleased
 
-- Update Commander to 0.3.1 and PhoneNumberKit to 5.0.16, and verify the pinned SwiftLint archive checksum before CI installation.
+## 0.21.2 - 2026-12-05
 
-- Probe the v2 request queue before reusing an injected helper, so a responsive legacy timer cannot hide a stuck send queue (#408, thanks @josephcrivello).
+**Highlights:** Keep the bridge responsive after unsafe replies, wait for downloading watch attachments, and verify CI tool downloads with a pinned checksum.
+
+- Keep the bridge helper running when a reply targets a retracted message or a poll vote: text replies are refused as retry-safe `not_started` failures, and a request whose handler raises gets an uncertain error so later bridge requests keep running (#408, thanks @veteranbv and @josephcrivello).
 
 - Wait up to 15 seconds for downloading attachment files before emitting new attachment-enabled watch messages, preserving order and a bounded missing-file fallback (#407, thanks @prashantkamani).
 
+- Probe the v2 request queue before reusing an injected helper, so a responsive legacy timer cannot hide a stuck send queue (#408, thanks @josephcrivello).
+
+- Update Commander to 0.3.1 and PhoneNumberKit to 5.0.16, and verify the pinned SwiftLint archive checksum before CI installation.
+
 - Use the shared Crabbox skill for maintainer proof instead of a vendored workflow copy; document installation and preserve repository approval rules.
-- Keep the bridge helper running when a reply targets a retracted message or a poll vote: text replies are refused as retry-safe `not_started` failures, and a request whose handler raises gets an uncertain error so later bridge requests keep running (#408, thanks @veteranbv and @josephcrivello).
 
 ## 0.21.1 - 2026-11-15
 
