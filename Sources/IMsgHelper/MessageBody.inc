@@ -113,14 +113,18 @@ static NSAttributedString *buildPlainAttributed(NSString *text, NSInteger partIn
     return [[NSAttributedString alloc] initWithString:text attributes:attrs];
 }
 
-static NSAttributedString *buildPollBreadcrumbAttributed(void) {
+static NSAttributedString *buildBalloonBreadcrumbAttributed(NSString *text) {
     NSString *placeholder = [NSString stringWithFormat:@"%C", (unichar)0xFFFD];
     NSDictionary *attrs = @{
         @"__kIMMessagePartAttributeName": @0,
-        @"__kIMBreadcrumbTextMarkerAttributeName": @"Sent a poll",
+        @"__kIMBreadcrumbTextMarkerAttributeName": text ?: @"",
         @"__kIMBreadcrumbTextOptionFlags": @0
     };
     return [[NSAttributedString alloc] initWithString:placeholder attributes:attrs];
+}
+
+static NSAttributedString *buildPollBreadcrumbAttributed(void) {
+    return buildBalloonBreadcrumbAttributed(@"Sent a poll");
 }
 
 /// Apply a JSON-shape array of text-formatting ranges to `text`. Each entry is

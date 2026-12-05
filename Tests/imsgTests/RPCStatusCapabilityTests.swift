@@ -50,7 +50,7 @@ func rpcStatusCalculatesDynamicMethodsAcrossResourceStates() async throws {
   #expect(
     bothMethods.isSuperset(of: [
       "chats.list", "chats.get", "messages.search", "send.multipart", "send.sticker", "poll.send",
-      "poll.vote",
+      "poll.vote", "send.balloon",
       "send.tracked", "typing", "read", "message.edit", "message.unsend", "group.rename",
     ]))
   let readyBridge = try #require(both["bridge"] as? [String: Any])
@@ -97,6 +97,7 @@ func rpcStatusCalculatesDynamicMethodsAcrossResourceStates() async throws {
   let bridgeOnlyMethods = rpcStatusMethods(try rpcStatusResult(bridgeOnlyOutput))
   #expect(bridgeOnlyMethods.contains("group.rename"))
   #expect(bridgeOnlyMethods.contains("poll.send"))
+  #expect(bridgeOnlyMethods.contains("send.balloon"))
   #expect(!bridgeOnlyMethods.contains("chats.list"))
   #expect(!bridgeOnlyMethods.contains("chats.get"))
   #expect(!bridgeOnlyMethods.contains("send.multipart"))
@@ -109,6 +110,7 @@ func rpcStatusCalculatesDynamicMethodsAcrossResourceStates() async throws {
   limitedSelectors["editMessageItem"] = false
   limitedSelectors["sendMultipart"] = false
   limitedSelectors["clientMessageGuidReservation"] = false
+  limitedSelectors["extensionBalloonMessage"] = false
   let limitedOutput = TestRPCOutput()
   let limitedServer = RPCServer(
     store: store,
@@ -127,6 +129,7 @@ func rpcStatusCalculatesDynamicMethodsAcrossResourceStates() async throws {
   #expect(!limitedMethods.contains("send.multipart"))
   #expect(!limitedMethods.contains("send.tracked"))
   #expect(limitedMethods.contains("poll.send"))
+  #expect(!limitedMethods.contains("send.balloon"))
 
   let ignoredAllowlistOutput = TestRPCOutput()
   let ignoredAllowlistServer = RPCServer(
