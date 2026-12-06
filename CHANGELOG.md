@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Allow headless agents to opt into the read-only AddressBook fallback with `IMSG_CONTACTS_SOURCE=addressbook`, while preferring authorized Contacts.framework access (#389, thanks @privatenumber).
+
 ## 0.21.2 - 2026-12-05
 
 **Highlights:** Keep the bridge responsive after unsafe replies, wait for downloading watch attachments, and verify CI tool downloads with a pinned checksum.

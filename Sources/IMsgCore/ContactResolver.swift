@@ -63,6 +63,16 @@ public enum ContactsAccessPolicy: Sendable {
   }
 }
 
+struct ContactsEnvironment {
+  let allowsAddressBook: Bool
+
+  init(_ environment: [String: String]) {
+    allowsAddressBook =
+      environment["IMSG_CONTACTS_SOURCE"] == "addressbook"
+      || environment["SSH_CONNECTION"] != nil || environment["SSH_CLIENT"] != nil
+  }
+}
+
 /// A process-owned Contacts catalog. Reads stay synchronous for existing callers, while the
 /// owner refreshes on Contacts notifications and a bounded TTL fallback.
 public final class ContactResolver: ContactResolving, @unchecked Sendable {
@@ -116,15 +126,16 @@ public final class ContactResolver: ContactResolving, @unchecked Sendable {
   ) async -> any ContactResolving {
     #if os(macOS)
       let store = CNContactStore()
-      let environment = ProcessInfo.processInfo.environment
-      let isSSH = environment["SSH_CONNECTION"] != nil || environment["SSH_CLIENT"] != nil
+      let environment = ContactsEnvironment(ProcessInfo.processInfo.environment)
       let initialStatus = CNContactStore.authorizationStatus(for: .contacts)
-      if initialStatus == .notDetermined, accessPolicy == .requestIfNeeded, !isSSH {
+      if initialStatus == .notDetermined, accessPolicy == .requestIfNeeded,
+        !environment.allowsAddressBook
+      {
         _ = await requestAccess(store: store)
       }
       let nativeSource = contactSource(store: store)
       let source =
-        isSSH
+        environment.allowsAddressBook
         ? nativeSource.allowingAddressBook(
           at: AddressBookContacts.directory,
           accountsDatabase: AddressBookContacts.accountsDatabaseURL)
