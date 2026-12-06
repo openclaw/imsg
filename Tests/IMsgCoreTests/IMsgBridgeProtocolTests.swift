@@ -8,6 +8,8 @@ struct IMsgBridgeProtocolTests {
   @Test
   func actionRawValuesMatchDylibVocabulary() {
     #expect(BridgeAction.sendMessage.rawValue == "send-message")
+    #expect(BridgeAction.sendScheduledMessage.rawValue == "send-scheduled-message")
+    #expect(BridgeAction.sendScheduledMessage.isMutation)
     #expect(BridgeAction.sendSticker.rawValue == "send-sticker")
     #expect(BridgeAction.sendRichLink.rawValue == "send-rich-link")
     #expect(BridgeAction.sendPoll.rawValue == "send-poll")
@@ -18,6 +20,10 @@ struct IMsgBridgeProtocolTests {
     #expect(BridgeAction.createChat.rawValue == "create-chat")
     #expect(BridgeAction.searchMessages.rawValue == "search-messages")
     #expect(BridgeAction.checkImessageAvailability.rawValue == "check-imessage-availability")
+    #expect(BridgeAction.getICloudSyncStatus.rawValue == "get-icloud-sync-status")
+    #expect(BridgeAction.startICloudSync.rawValue == "start-icloud-sync")
+    #expect(!BridgeAction.getICloudSyncStatus.isMutation)
+    #expect(BridgeAction.startICloudSync.isMutation)
     // Legacy compat: the integer-id v1 protocol still uses these names.
     #expect(BridgeAction.typing.rawValue == "typing")
     #expect(BridgeAction.read.rawValue == "read")
@@ -129,6 +135,7 @@ struct IMsgBridgeProtocolTests {
 
     for action in [
       BridgeAction.sendMessage,
+      .sendScheduledMessage,
       .sendRichLink,
       .sendMultipart,
       .sendAttachment,
