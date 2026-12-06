@@ -2,6 +2,15 @@ import Testing
 
 @testable import IMsgCore
 
+@Test
+func contactsEnvironmentAllowsExplicitAddressBookFallbackWithoutSSH() {
+  #expect(ContactsEnvironment(["IMSG_CONTACTS_SOURCE": "addressbook"]).allowsAddressBook)
+  #expect(!ContactsEnvironment([:]).allowsAddressBook)
+  #expect(!ContactsEnvironment(["IMSG_CONTACTS_SOURCE": "unknown"]).allowsAddressBook)
+  #expect(ContactsEnvironment(["SSH_CONNECTION": "fixture"]).allowsAddressBook)
+  #expect(ContactsEnvironment(["SSH_CLIENT": "fixture"]).allowsAddressBook)
+}
+
 #if os(macOS)
   @preconcurrency import Contacts
 #endif

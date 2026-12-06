@@ -22,6 +22,14 @@ After changing entries, quit and relaunch the parent process. macOS only re-read
 
 `imsg` opens `chat.db` read-only. It does not pass SQLite's `immutable=1` flag because immutable handles can miss WAL-backed updates that Messages writes during normal use.
 
+To check database access without reading conversations, use an explicit absolute path:
+
+```bash
+imsg database-check --db /absolute/path/to/chat.db --json
+```
+
+Success returns only `{"ok":true}`. Failures exit nonzero with a path-free diagnostic. This command reads schema metadata, including committed WAL changes, and never resolves Contacts, probes the bridge, launches Messages, or changes read state. It requires ordinary `message`, `chat`, `handle`, `chat_message_join`, `chat_handle_join`, `attachment`, and `message_attachment_join` tables with the basic message, identifier, attachment, and join columns; views and virtual tables do not qualify. Optional fields such as reactions are not required. Success establishes schema readability only, not account ownership, a complete sync, or validity of individual records.
+
 `imsg rpc` does not treat a missing grant as a process-startup failure.
 `initialize` / `status`, direct sends, `typing` / `read` requests using `to`,
 `chat_identifier`, or `chat_guid`, eligible explicit-GUID bridge-only methods,
@@ -81,7 +89,16 @@ ssh your-mac 'imsg chats --limit 10 --json'
 
 Give the SSH service Full Disk Access on the Mac, then reconnect. Depending on the macOS version, the relevant control is [**System Settings → General → Sharing → Remote Login → Allow full disk access for remote users**](https://support.apple.com/guide/mac-help/mchlp1066/mac), or the SSH service's Full Disk Access entry. A Contacts restriction imposed by the system remains unavailable.
 
-The contact data must already be synced to that Mac. The reader supports `AddressBook-v22.abcddb` in `~/Library/Application Support/AddressBook/` and its account `Sources` directories. A newer unsupported database version is reported as unavailable instead of reading a retired older copy. It opens existing databases read-only and includes WAL updates; it never edits Contacts, changes permission grants, or copies the database elsewhere. Outside SSH (detected through `SSH_CONNECTION` or `SSH_CLIENT`), Contacts.framework remains the only source.
+The contact data must already be synced to that Mac. The reader supports `AddressBook-v22.abcddb` in `~/Library/Application Support/AddressBook/` and its account `Sources` directories. A newer unsupported database version is reported as unavailable instead of reading a retired older copy. It opens existing databases read-only and includes WAL updates; it never edits Contacts, changes permission grants, or copies the database elsewhere.
+
+Headless agents and LaunchAgents outside SSH can explicitly enable the same fallback with `IMSG_CONTACTS_SOURCE=addressbook` in their process environment:
+
+```bash
+IMSG_CONTACTS_SOURCE=addressbook imsg nickname --local --address friend@example.com --json
+IMSG_CONTACTS_SOURCE=addressbook imsg rpc
+```
+
+Authorized Contacts.framework access remains preferred. This opt-in suppresses a new Contacts prompt, requires the agent's existing Full Disk Access to read the databases, and still respects system Contacts restrictions. Without the opt-in or SSH (`SSH_CONNECTION` or `SSH_CLIENT`), Contacts.framework remains the only source.
 
 Long-running processes refresh the database catalog every 30 seconds on use, or sooner after a Contacts change notification. Changes to Contacts authorization re-evaluate the source immediately before returning cached names. Missing access, a removed database, or an unsupported schema clears cached names on that refresh and reports Contacts unavailable. A transient SQLite lock retains the last successful catalog. An empty, readable store is a valid no-match result, so check that Contacts has finished syncing before diagnosing permissions.
 
