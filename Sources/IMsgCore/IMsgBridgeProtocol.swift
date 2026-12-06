@@ -31,8 +31,9 @@ public enum IMsgBridgeProtocol {
 
   public static func defaultResponseTimeout(for action: BridgeAction) -> TimeInterval {
     switch action {
-    case .sendMessage, .sendRichLink, .sendMultipart, .sendAttachment, .sendSticker, .sendPoll,
-      .sendPollVote, .sendPollUnvote, .sendBalloon, .sendReaction, .createChat, .shareNickname,
+    case .sendMessage, .sendScheduledMessage, .sendRichLink, .sendMultipart, .sendAttachment,
+      .sendSticker, .sendPoll, .sendPollVote, .sendPollUnvote, .sendBalloon, .sendReaction,
+      .createChat, .shareNickname,
       .setPersonalNickname:
       return defaultSendResponseTimeout
     default:
@@ -63,6 +64,7 @@ public enum BridgeAction: String, Sendable, CaseIterable {
 
   // Send
   case sendMessage = "send-message"
+  case sendScheduledMessage = "send-scheduled-message"
   case sendRichLink = "send-rich-link"
   case sendMultipart = "send-multipart"
   case sendAttachment = "send-attachment"
@@ -98,11 +100,16 @@ public enum BridgeAction: String, Sendable, CaseIterable {
   case checkImessageAvailability = "check-imessage-availability"
   case downloadPurgedAttachment = "download-purged-attachment"
 
+  // Messages in iCloud
+  case getICloudSyncStatus = "get-icloud-sync-status"
+  case startICloudSync = "start-icloud-sync"
+
   /// Whether invoking this action can mutate Messages state.
   public var isMutation: Bool {
     switch self {
     case .ping, .status, .listChats, .checkTypingStatus, .searchMessages, .getAccountInfo,
-      .getNicknameInfo, .shouldOfferNicknameSharing, .checkImessageAvailability:
+      .getNicknameInfo, .shouldOfferNicknameSharing, .checkImessageAvailability,
+      .getICloudSyncStatus:
       return false
     default:
       return true

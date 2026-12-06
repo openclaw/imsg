@@ -37,7 +37,23 @@ imsg send-rich --chat 'iMessage;-;+15551234567' --text 'hello world' \
 
 `--effect` also takes a short name. The bubble effects are `impact` (Slam), `loud`, `gentle`, and `invisibleink`. The screen effects are `echo`, `spotlight`, `balloons`, `confetti`, `love`, `lasers`, `fireworks`, `shootingstar`, and `celebration` or `sparkles` (Celebration). A value that starts with `com.apple.` is sent unchanged.
 
-Formatting requires macOS 15 or newer. Multipart messages accept a JSON array of text parts:
+A format range can also animate its words with one text effect: `big`, `small`, `shake`, `nod`, `explode`, `ripple`, `bloom` and `jitter` are the effects in the Messages picker, and `stretch`, `squish` and `somersault` play on the recipient's device although the picker does not offer them. Effects combine with the other styles; give each animated span its own range, since a range carries one effect. An unknown name leaves the range plain.
+
+```bash
+imsg send-rich --chat 'iMessage;-;+15551234567' --text 'that went well' \
+  --format '[{"start":10,"length":4,"styles":["bloom","bold"]}]'
+```
+
+Formatting and text effects require macOS 15 or newer on the sending Mac, and the recipient sees the animation on iOS 18, iPadOS 18 or macOS 15 and later.
+
+Hand a text to Messages' own Send Later with `--send-at` and an ISO 8601 time up to 14 days ahead. Messages holds the message and delivers it at that time even if `imsg` is no longer running; `imsg scheduled` lists what is waiting. Send Later takes text, formatting and a subject; replies, bubble or screen effects, attachments and rich links are refused before anything is sent. It needs macOS 15 or newer and an iMessage chat. Non-finite dates and helpers that cannot retain the scheduled state are refused before dispatch. Scheduling requires an updated injected helper; restart the helper after upgrading. Older helpers reject the scheduling request instead of sending immediately.
+
+```bash
+imsg send-rich --chat 'iMessage;-;+15551234567' --text 'see you at nine' \
+  --send-at 2026-01-02T08:30:00-08:00
+```
+
+Multipart messages accept a JSON array of text parts:
 
 ```bash
 imsg send-multipart --chat 'iMessage;+;chat0000' \
@@ -235,6 +251,17 @@ imsg name-photo set --first-name Ada --photo ~/Pictures/ada.jpg --sharing on
 ```
 
 `status` reports whether Messages would offer its native sharing action; it is not a durable record of prior sharing. `share` discloses the local profile to every chat participant and reports a request, not a delivery receipt. Call it only after explicit user confirmation of the destination. `set` replaces that local profile and reports `stored: true` once Messages holds the new record; use `share` to push it into a chat.
+
+## Messages in iCloud
+
+Check the Messages in iCloud sync state, or start a sync:
+
+```bash
+imsg icloud status
+imsg icloud sync
+```
+
+`sync` starts a user-initiated Messages in iCloud sync, which pulls down messages and deletions made on your other devices. It returns as soon as Messages accepts the request; run `status` until `syncing` is false and `last_sync_at` has advanced to see when it finishes. Messages refuses these calls from outside Messages.app, so they always go through the bridge. `status` requires `selectors.icloudSyncStatus` and `sync` requires `selectors.icloudSync`; without them the command fails instead of reporting a sync that never started.
 
 ## Live bridge events
 

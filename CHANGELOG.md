@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-- Send balloons for a third-party iMessage app extension with `send-balloon` or `send.balloon`, and update one in place with `--session` and `--replace`. Apple's system extensions are refused (#415).
+- Send balloons for a third-party iMessage app extension with `send-balloon` or `send.balloon`, and update one in place with `--session` and `--replace`. Apple's system extensions are refused (#415, thanks @srice08).
+
+- Animate words with Messages text effects: a `--format` range may name `big`, `small`, `shake`, `nod`, `explode`, `ripple`, `bloom` or `jitter`, and also `stretch`, `squish` or `somersault`, which Messages plays but its picker hides (macOS 15+) (thanks @abhaymettu).
+
+- Add `imsg icloud status|sync` and the `icloud.status` / `icloud.sync` RPC methods to read and start a Messages in iCloud sync through the bridge, advertised by the `icloudSyncStatus` and `icloudSync` helper selectors (#382) (thanks @thurstonsand).
+
+- Schedule a text with Messages' own Send Later: `imsg send-rich --send-at <ISO 8601>` holds the message in Messages and delivers it at that time, up to 14 days ahead, with verified persistent body data and schedule state, and safe refusal by older helpers (macOS 15+) (thanks @abhaymettu).
 
 ## 0.21.2 - 2026-12-05
 
