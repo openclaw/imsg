@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Send balloons for a third-party iMessage app extension with `send-balloon` or `send.balloon`, and update one in place with `--session` and `--replace`. Apple's system extensions are refused (#415).
+
 ## 0.21.2 - 2026-12-05
 
 **Highlights:** Keep the bridge responsive after unsafe replies, wait for downloading watch attachments, and verify CI tool downloads with a pinned checksum.

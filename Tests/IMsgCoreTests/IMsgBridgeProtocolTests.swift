@@ -12,6 +12,7 @@ struct IMsgBridgeProtocolTests {
     #expect(BridgeAction.sendRichLink.rawValue == "send-rich-link")
     #expect(BridgeAction.sendPoll.rawValue == "send-poll")
     #expect(BridgeAction.sendPollUnvote.rawValue == "send-poll-unvote")
+    #expect(BridgeAction.sendBalloon.rawValue == "send-balloon")
     #expect(BridgeAction.sendReaction.rawValue == "send-reaction")
     #expect(BridgeAction.editMessage.rawValue == "edit-message")
     #expect(BridgeAction.unsendMessage.rawValue == "unsend-message")
@@ -136,6 +137,7 @@ struct IMsgBridgeProtocolTests {
       .sendPoll,
       .sendPollVote,
       .sendPollUnvote,
+      .sendBalloon,
       .sendReaction,
       .createChat,
     ] {

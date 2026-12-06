@@ -180,19 +180,20 @@ static NSData *buildPollVotePayloadData(NSString *optionIdentifier,
     return payload;
 }
 
-/// Construct a poll-vote IMMessage: a Polls balloon carrying the vote payload,
-/// associated to the original poll via a bare poll GUID + associatedMessageType
-/// 4000. Native votes (verified against chat.db) use a bare poll GUID, not the
+/// Construct a balloon IMMessage associated to an earlier balloon. A poll vote
+/// is a Polls balloon carrying the vote payload, associated to the original
+/// poll via a bare poll GUID + associatedMessageType 4000. Native votes (verified against chat.db) use a bare poll GUID, not the
 /// `p:<part>/<guid>` form tapbacks use.
 ///
 /// The associated-message initializer persists the poll link atomically. Its
 /// backing item then receives the balloon payload; wrapping an item first loses
 /// the association on macOS 26.
-static id buildPollVoteIMMessage(NSAttributedString *body,
-                                 NSData *payloadData,
-                                 NSDictionary *summaryInfo,
-                                 NSString *pollMessageGuid,
-                                 long long associatedType) {
+static id buildAssociatedBalloonIMMessage(NSString *balloonID,
+                                          NSAttributedString *body,
+                                          NSData *payloadData,
+                                          NSDictionary *summaryInfo,
+                                          NSString *pollMessageGuid,
+                                          long long associatedType) {
     Class messageClass = NSClassFromString(@"IMMessage");
     if (!messageClass) return nil;
 
@@ -231,7 +232,6 @@ static id buildPollVoteIMMessage(NSAttributedString *body,
     id result = invokeReturningObject(inv);
     if (!result) return nil;
 
-    NSString *balloonID = pollsBalloonBundleIdentifier();
     NSArray<id> *targets = @[result];
     SEL itemSel = NSSelectorFromString(@"_imMessageItem");
     if ([result respondsToSelector:itemSel]) {
@@ -253,6 +253,17 @@ static id buildPollVoteIMMessage(NSAttributedString *body,
         }
     }
     return (balloonStamped && payloadStamped) ? result : nil;
+}
+
+/// Extension MSSession updates (`send-balloon --replace`) use the same
+/// construction with their own balloon id and associated type 2.
+static id buildPollVoteIMMessage(NSAttributedString *body,
+                                 NSData *payloadData,
+                                 NSDictionary *summaryInfo,
+                                 NSString *pollMessageGuid,
+                                 long long associatedType) {
+    return buildAssociatedBalloonIMMessage(pollsBalloonBundleIdentifier(), body, payloadData,
+                                           summaryInfo, pollMessageGuid, associatedType);
 }
 
 static NSDictionary *handleSendPollVoteMutation(NSInteger requestId,
