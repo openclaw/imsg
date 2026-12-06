@@ -4,6 +4,8 @@
 
 - Allow headless agents to opt into the read-only AddressBook fallback with `IMSG_CONTACTS_SOURCE=addressbook`, while preferring authorized Contacts.framework access (#389, thanks @privatenumber).
 
+- Add `database-check --db /absolute/path` to verify a readable Messages schema without reading conversations, resolving contacts, or probing the bridge (#412, thanks @sivanaharonmicrosoft).
+
 ## 0.21.2 - 2026-12-05
 
 **Highlights:** Keep the bridge responsive after unsafe replies, wait for downloading watch attachments, and verify CI tool downloads with a pinned checksum.

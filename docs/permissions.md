@@ -22,6 +22,14 @@ After changing entries, quit and relaunch the parent process. macOS only re-read
 
 `imsg` opens `chat.db` read-only. It does not pass SQLite's `immutable=1` flag because immutable handles can miss WAL-backed updates that Messages writes during normal use.
 
+To check database access without reading conversations, use an explicit absolute path:
+
+```bash
+imsg database-check --db /absolute/path/to/chat.db --json
+```
+
+Success returns only `{"ok":true}`. Failures exit nonzero with a path-free diagnostic. This command reads schema metadata, including committed WAL changes, and never resolves Contacts, probes the bridge, launches Messages, or changes read state. It requires ordinary `message`, `chat`, `handle`, `chat_message_join`, `chat_handle_join`, `attachment`, and `message_attachment_join` tables with the basic message, identifier, attachment, and join columns; views and virtual tables do not qualify. Optional fields such as reactions are not required. Success establishes schema readability only, not account ownership, a complete sync, or validity of individual records.
+
 `imsg rpc` does not treat a missing grant as a process-startup failure.
 `initialize` / `status`, direct sends, `typing` / `read` requests using `to`,
 `chat_identifier`, or `chat_guid`, eligible explicit-GUID bridge-only methods,
