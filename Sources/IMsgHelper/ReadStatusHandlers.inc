@@ -337,6 +337,10 @@ static NSDictionary* handleStatus(NSInteger requestId, NSDictionary *params) {
         @"pollPayloadMessage": @(
             [chatClass instancesRespondToSelector:@selector(sendMessage:)]
                 && pollPayloadMessageInitializerAvailable()),
+        @"extensionBalloonMessage": @(
+            [chatClass instancesRespondToSelector:@selector(sendMessage:)]
+                && pollPayloadMessageInitializerAvailable()
+                && pollVoteMessageInitializerAvailable()),
         @"pollVoteMessage": @(
             [chatClass instancesRespondToSelector:@selector(sendMessage:)]
                 && pollVoteMessageInitializerAvailable() && activeSenderHandle),

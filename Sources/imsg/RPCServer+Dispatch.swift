@@ -59,6 +59,8 @@ extension RPCServer {
         try await handleSendMultipart(params: params, id: id)
       case .sendSticker:
         try await handleSendSticker(params: params, id: id)
+      case .sendBalloon:
+        try await handleSendBalloon(params: params, id: id)
       case .messagesScheduled:
         try await handleMessagesScheduled(params: params, id: id)
       case .pollSend:

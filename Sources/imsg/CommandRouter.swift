@@ -32,6 +32,7 @@ struct CommandRouter {
       SendAttachmentCommand.spec,
       StickerCommand.spec,
       PollCommand.spec,
+      BalloonCommand.spec,
       BridgeReactCommand.spec,
       EditCommand.spec,
       UnsendCommand.spec,

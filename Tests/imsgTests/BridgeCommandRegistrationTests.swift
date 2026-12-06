@@ -285,7 +285,8 @@ func injectedHelperWiresNativePollSend() throws {
 @Test
 func injectedHelperBroadcastsFailClosedNativePollVoteMetadata() throws {
   let source = stripObjectiveCComments(try injectedHelperSource())
-  let voteBody = try #require(bridgeFunctionBody(named: "buildPollVoteIMMessage", in: source))
+  let voteBody = try #require(
+    bridgeFunctionBody(named: "buildAssociatedBalloonIMMessage", in: source))
   let sendVoteBody = try #require(
     bridgeFunctionBody(named: "handleSendPollVoteMutation", in: source))
 
@@ -463,4 +464,21 @@ func chatCreateRejectsUnsupportedServiceBeforeBridgeLaunch() async {
   } catch {
     #expect(Bool(false))
   }
+}
+
+@Test
+func injectedHelperWiresExtensionBalloonSend() throws {
+  let source = stripObjectiveCComments(try injectedHelperSource())
+  let body = try #require(bridgeFunctionBody(named: "handleSendBalloon", in: source))
+  let status = try #require(bridgeFunctionBody(named: "handleStatus", in: source))
+
+  #expect(source.contains(#"[action isEqualToString:@"send-balloon"]) return handleSendBalloon("#))
+  let entry = try #require(status.range(of: #"@"extensionBalloonMessage": @("#))
+  let flag = status[entry.upperBound...].prefix(250)
+  #expect(flag.contains("pollPayloadMessageInitializerAvailable()"))
+  #expect(flag.contains("pollVoteMessageInitializerAvailable()"))
+  let check = try #require(
+    body.range(of: "extensionBalloonReplaceTargetError(chat, replaceGuid, balloonID)"))
+  let send = try #require(body.range(of: "buildAssociatedBalloonIMMessage(balloonID,"))
+  #expect(check.upperBound < send.lowerBound)
 }

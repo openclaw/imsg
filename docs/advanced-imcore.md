@@ -33,6 +33,9 @@ You almost certainly do not need any of this for normal use.
   its own or placed on a message bubble.
 - `imsg poll send|vote|unvote ...` — create native Polls balloons and cast or
   remove selections.
+- `imsg send-balloon --chat <guid> --balloon-id <id> --url <url> --app-name <name>
+  --summary <text> [--session <uuid> --replace <guid>]` — sends a balloon for a
+  third-party iMessage app extension, or updates one in place.
 
 Rich-link metadata and preview images are fetched from the local Mac by the
 `imsg` process before the bridge request; the injected Messages helper performs

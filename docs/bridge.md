@@ -162,6 +162,22 @@ imsg poll unvote --chat-id 42 --poll <poll-guid> --option-index 2
 
 Poll creation requires `selectors.pollPayloadMessage`. Voting requires `selectors.pollVoteMessage` and the matching RPC capability reported by `imsg status --json`.
 
+## Extension balloons
+
+Send a balloon for a third-party iMessage app extension:
+
+```bash
+imsg send-balloon --chat-id 42 \
+  --balloon-id com.apple.messages.MSMessageExtensionBalloonPlugin:ABCDE12345:com.example.app.messages \
+  --url-file payload.url --app-name Example --summary 'Approve the import?'
+```
+
+The extension reads `--url` (`data:` or `https:`) from `MSMessage.url`. Recipients without the extension see `--summary`. `--chat` takes a chat GUID or identifier; use `--chat-id` for a rowid.
+
+To update the balloon in place, send again with the `--session` printed by the first send and `--replace <guid>`; Messages collapses the update into the original bubble. The replaced balloon must be in the chat, sent by you, and from the same extension. The session is not checked, so a wrong `--session` can leave a stray bubble.
+
+Apple's system extensions and `com.apple.` bundles are refused, but imsg cannot check that you own the extension: this can deliver a URL to any third-party extension the recipient has installed, and the app name, caption and summary can imitate any app. Sending requires `selectors.extensionBalloonMessage`.
+
 ## Message and chat mutation
 
 Mutate an existing message:

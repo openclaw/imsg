@@ -133,6 +133,7 @@ imCreateThreadIdentifierFn(void) {
 #include "AttachmentHandlers.inc"
 #include "ReactionHandlers.inc"
 #include "MessageMutation.inc"
+#include "ExtensionBalloon.inc"
 #include "ChatHandlers.inc"
 #include "AccountHandlers.inc"
 #include "HandleHandlers.inc"

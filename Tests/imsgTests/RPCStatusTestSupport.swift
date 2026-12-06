@@ -45,6 +45,7 @@ func fullRPCStatusBridgeSelectors() -> [String: Bool] {
     "stickerSend": true,
     "pollPayloadMessage": true,
     "pollVoteMessage": true,
+    "extensionBalloonMessage": true,
     "typing": true,
     "read": true,
     "createChat": true,
