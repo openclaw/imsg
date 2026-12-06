@@ -21,6 +21,7 @@ struct CommandRouter {
       TypingCommand.spec,
       LaunchCommand.spec,
       StatusCommand.spec,
+      DatabaseCheckCommand.spec,
       RpcCommand.spec,
       CompletionsCommand.spec,
       ScheduledCommand.spec,

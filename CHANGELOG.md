@@ -4,6 +4,10 @@
 
 - Query IDS before deciding whether a first-contact recipient supports iMessage, with bounded waits, exact destination matching, and cache-only compatibility for older systems (#416, thanks @thurstonsand).
 
+- Allow headless agents to opt into the read-only AddressBook fallback with `IMSG_CONTACTS_SOURCE=addressbook`, while preferring authorized Contacts.framework access (#389, thanks @privatenumber).
+
+- Add `database-check --db /absolute/path` to verify a readable Messages schema without reading conversations, resolving contacts, or probing the bridge (#412, thanks @sivanaharonmicrosoft).
+
 - Animate words with Messages text effects: a `--format` range may name `big`, `small`, `shake`, `nod`, `explode`, `ripple`, `bloom` or `jitter`, and also `stretch`, `squish` or `somersault`, which Messages plays but its picker hides (macOS 15+) (thanks @abhaymettu).
 
 - Add `imsg icloud status|sync` and the `icloud.status` / `icloud.sync` RPC methods to read and start a Messages in iCloud sync through the bridge, advertised by the `icloudSyncStatus` and `icloudSync` helper selectors (#382) (thanks @thurstonsand).
