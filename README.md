@@ -66,6 +66,8 @@ Full Disk Access is required for local database reads. Sending and standard tapb
 
 SSH sessions can also resolve contact names through the Mac’s read-only AddressBook database when the SSH service has Full Disk Access and Contacts.framework is unavailable. See [Contacts over SSH](docs/permissions.md#contacts-over-ssh).
 
+Headless agents outside SSH can enable the same fallback with `IMSG_CONTACTS_SOURCE=addressbook`; authorized Contacts.framework access remains preferred. See the [permissions guide](docs/permissions.md#contacts-over-ssh).
+
 For SMS, enable Text Message Forwarding on the paired iPhone. `imsg send` uses Messages.app's AppleScript surface and cannot force a particular outgoing number when several numbers share one Apple ID.
 
 ## JSON and automation

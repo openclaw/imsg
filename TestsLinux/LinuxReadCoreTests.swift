@@ -6,6 +6,14 @@ import Testing
 @testable import imsg
 
 @Test
+func linuxChecksDatabaseSchemaWithoutReadingMessages() throws {
+  let url = try makeTemporaryDatabase()
+  defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+  try seedDatabase(at: url)
+  try DatabaseReadiness.check(path: url.path)
+}
+
+@Test
 func phoneNumberNormalizerPreservesOversizedInput() {
   let normalizer = PhoneNumberNormalizer()
   let input = "+16502530000" + String(repeating: " ", count: 250)
