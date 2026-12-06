@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Query IDS before deciding whether a first-contact recipient supports iMessage, with bounded waits, exact destination matching, and cache-only compatibility for older systems (#416, thanks @thurstonsand).
+
 - Allow headless agents to opt into the read-only AddressBook fallback with `IMSG_CONTACTS_SOURCE=addressbook`, while preferring authorized Contacts.framework access (#389, thanks @privatenumber).
 
 - Add `database-check --db /absolute/path` to verify a readable Messages schema without reading conversations, resolving contacts, or probing the bridge (#412, thanks @sivanaharonmicrosoft).

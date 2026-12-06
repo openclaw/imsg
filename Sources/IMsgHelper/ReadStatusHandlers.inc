@@ -290,6 +290,8 @@ static NSDictionary* handleStatus(NSInteger requestId, NSDictionary *params) {
         && ([idQueryClass respondsToSelector:@selector(sharedInstance)]
             || [idQueryClass respondsToSelector:@selector(sharedController)])
         && ([idQueryClass instancesRespondToSelector:
+                @selector(forceRefreshIDStatusForDestinations:service:listenerID:queue:completionBlock:)]
+            || [idQueryClass instancesRespondToSelector:
                 @selector(_currentIDStatusForDestination:service:listenerID:)]
             || [idQueryClass instancesRespondToSelector:
                 @selector(currentIDStatusForDestination:service:)]);
