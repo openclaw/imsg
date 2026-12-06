@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Query IDS before deciding whether a first-contact recipient supports iMessage, with bounded waits, exact destination matching, and cache-only compatibility for older systems (#416, thanks @thurstonsand).
+
 ## 0.21.2 - 2026-12-05
 
 **Highlights:** Keep the bridge responsive after unsafe replies, wait for downloading watch attachments, and verify CI tool downloads with a pinned checksum.
