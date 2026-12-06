@@ -24,22 +24,32 @@ func messageWatcherWaitsForDownloadingAttachment() async throws {
       file.path)
     try db.run("INSERT INTO message_attachment_join VALUES (1, 1)")
   }
-  let stream = MessageWatcher(store: fixture.store).stream(
+  #expect(try fixture.store.attachments(for: 1).first?.missing == true)
+  let polls = WatcherPollController()
+  defer { polls.releaseAll() }
+  let firstPoll = polls.pauseNextPoll()
+  let watcher = MessageWatcher(
+    store: fixture.store,
+    didPoll: polls.didPoll,
+    willYield: { _ in
+      #expect(FileManager.default.fileExists(atPath: file.path))
+    }
+  )
+  let stream = watcher.stream(
     sinceRowID: -1,
     configuration: MessageWatcherConfiguration(
       debounceInterval: 0.02, fallbackPollInterval: nil, attachmentWaitTimeout: 1
     )
   )
-  let download = Task {
-    try await Task.sleep(for: .milliseconds(150))
-    try Data("photo".utf8).write(to: file)
-  }
+  // Finish the download after the first poll has observed the missing file.
+  await polls.waitUntilPaused(firstPoll)
+  try Data("photo".utf8).write(to: file)
+  polls.release(firstPoll)
   var iterator = stream.makeAsyncIterator()
   let message = try #require(try await iterator.next())
   let attachments = try fixture.store.attachments(for: message.rowID)
   #expect(attachments.count == 1)
   #expect(attachments.first?.missing == false)
-  try await download.value
 }
 
 @Test(.timeLimit(.minutes(1)), arguments: [0.0, 0.05])

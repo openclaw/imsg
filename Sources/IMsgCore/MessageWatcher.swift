@@ -50,15 +50,22 @@ public struct MessageWatcherOverflowError: Error, Sendable, Equatable {
 public final class MessageWatcher: Sendable {
   private let store: MessageStore
   private let didPoll: @Sendable () -> Void
+  private let willYield: (@Sendable (Message) -> Void)?
 
   public init(store: MessageStore) {
     self.store = store
     self.didPoll = {}
+    self.willYield = nil
   }
 
-  init(store: MessageStore, didPoll: @escaping @Sendable () -> Void) {
+  init(
+    store: MessageStore,
+    didPoll: @escaping @Sendable () -> Void,
+    willYield: (@Sendable (Message) -> Void)? = nil
+  ) {
     self.store = store
     self.didPoll = didPoll
+    self.willYield = willYield
   }
 
   /// Streams new rows and mutation snapshots. ROWID replay covers insertions only;
@@ -78,6 +85,7 @@ public final class MessageWatcher: Sendable {
         configuration: configuration,
         filter: filter,
         didPoll: didPoll,
+        willYield: willYield,
         continuation: continuation
       )
       state.start()
@@ -102,6 +110,7 @@ private final class WatchState: @unchecked Sendable {
   private let configuration: MessageWatcherConfiguration
   private let filter: MessageFilter
   private let didPoll: @Sendable () -> Void
+  private let willYield: (@Sendable (Message) -> Void)?
   private let continuation: AsyncThrowingStream<Message, Error>.Continuation
   private let queue = DispatchQueue(label: "imsg.watch", qos: .userInitiated)
 
@@ -136,6 +145,7 @@ private final class WatchState: @unchecked Sendable {
     configuration: MessageWatcherConfiguration,
     filter: MessageFilter,
     didPoll: @escaping @Sendable () -> Void,
+    willYield: (@Sendable (Message) -> Void)?,
     continuation: AsyncThrowingStream<Message, Error>.Continuation
   ) {
     self.store = store
@@ -143,6 +153,7 @@ private final class WatchState: @unchecked Sendable {
     self.configuration = configuration
     self.filter = filter
     self.didPoll = didPoll
+    self.willYield = willYield
     self.continuation = continuation
     self.cursor = sinceRowID ?? 0
     self.resumeAfterRowID = sinceRowID ?? 0
@@ -308,6 +319,7 @@ private final class WatchState: @unchecked Sendable {
         // Commit dedupe only for rows reached after chat resolution; later rows must survive retries.
         if store.isURLPreviewBalloon(message), urlBalloonDedupe.shouldSkip(message) { continue }
         guard filter.allows(message) else { continue }
+        willYield?(message)
         switch continuation.yield(message) {
         case .enqueued:
           // This is the last cursor guaranteed to reach the consumer if a later yield overflows.
