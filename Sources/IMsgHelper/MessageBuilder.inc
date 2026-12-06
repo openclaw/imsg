@@ -77,14 +77,35 @@ static void applyNormalMessageThread(id message, NSString *threadIdentifier) {
     }
 }
 
-/// Build an IMMessage suitable for `[chat sendMessage:]`. Handles plain text,
-/// optional subject, optional effect (`com.apple.MobileSMS.expressivesend.*`),
-/// optional reply target (`selectedMessageGuid`), and ddScan flag.
-///
-/// On macOS 26 `+initIMMessageWith…` returns a message whose underlying
-/// IMMessageItem has empty `bodyData`, which imagent silently drops. Try the
-/// IMMessageItem-first path first; fall back to the legacy initializer for
-/// older OSes that don't expose the modern item-construction selectors.
+/// Latest delivery date accepted by the Messages scheduling picker.
+static const NSTimeInterval kSendLaterMaxLead = 14 * 24 * 60 * 60;
+
+/// Seed body data and scheduling fields before wrapping the item. Updating
+/// the transient item returned by an already-wrapped message does not persist.
+static id buildScheduledIMMessage(NSAttributedString *body,
+                                  NSAttributedString *subject,
+                                  NSDate *sendAt) {
+    if (NSProcessInfo.processInfo.operatingSystemVersion.majorVersion < 15) return nil;
+    id result = constructIMMessageViaItem(body, subject, nil, nil, nil, nil, 0,
+        NSMakeRange(0, 0), nil, @[], NO, nil, sendAt);
+    if (![result respondsToSelector:@selector(scheduleType)] ||
+        ![result respondsToSelector:@selector(scheduleState)] ||
+        ![result respondsToSelector:@selector(_imMessageItem)] ||
+        ![result respondsToSelector:@selector(time)]) return nil;
+    id item = [result performSelector:@selector(_imMessageItem)];
+    if (![item respondsToSelector:@selector(bodyData)] ||
+        ![[item performSelector:@selector(bodyData)] length] ||
+        ![[result performSelector:@selector(time)] isEqualToDate:sendAt] ||
+        ((unsigned long long (*)(id, SEL))objc_msgSend)(result, @selector(scheduleType)) != 2 ||
+        ((unsigned long long (*)(id, SEL))objc_msgSend)(result, @selector(scheduleState)) != 1) {
+        return nil;
+    }
+    return result;
+}
+
+/// Build an IMMessage suitable for `[chat sendMessage:]`. On macOS 26 the
+/// legacy initializer leaves empty bodyData, which imagent silently drops.
+/// Prefer item-first construction; retain the fallback for older selectors.
 static id buildIMMessage(NSAttributedString *body,
                          NSAttributedString *subject,
                          NSString *effectId,
@@ -128,7 +149,7 @@ static id buildIMMessage(NSAttributedString *body,
                                                 summaryInfo,
                                                 fileTransferGuids,
                                                 isAudioMessage,
-                                                clientMessageGuid);
+                                                clientMessageGuid, nil);
         if (viaItem) return viaItem;
     }
     // Legacy fallback for older macOS that doesn't expose the

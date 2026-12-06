@@ -174,7 +174,8 @@ static id constructIMMessageViaItem(NSAttributedString *attributedText,
                                     NSDictionary *summaryInfo,
                                     NSArray *fileTransferGuids,
                                     BOOL isAudioMessage,
-                                    NSString *clientMessageGuid) {
+                                    NSString *clientMessageGuid,
+                                    NSDate *scheduledDelivery) {
     Class IMMessageClass = NSClassFromString(@"IMMessage");
     Class IMMessageItemClass = NSClassFromString(@"IMMessageItem");
     if (!IMMessageClass || !IMMessageItemClass) return nil;
@@ -183,12 +184,17 @@ static id constructIMMessageViaItem(NSAttributedString *attributedText,
     if (![IMMessageItemClass instancesRespondToSelector:itemInitSel]) return nil;
 
     SEL wrapSel = @selector(messageFromIMMessageItem:sender:subject:);
-    if (![IMMessageClass respondsToSelector:wrapSel]) return nil;
+    // macOS 27 adds context parameters to the message wrapper.
+    BOOL needsWrapContext = ![IMMessageClass respondsToSelector:wrapSel];
+    if (needsWrapContext) {
+        wrapSel = NSSelectorFromString(@"messageFromIMMessageItem:sender:subject:accountController:itemCreator:");
+        if (![IMMessageClass respondsToSelector:wrapSel]) return nil;
+    }
 
     id item = [IMMessageItemClass alloc];
     if (!item) return nil;
 
-    NSDate *now = [NSDate date];
+    NSDate *now = scheduledDelivery ?: [NSDate date];
     NSArray *transferGuids = fileTransferGuids ?: @[];
     NSError *err = nil;
     NSString *guid = clientMessageGuid.length
@@ -237,6 +243,14 @@ static id constructIMMessageViaItem(NSAttributedString *attributedText,
     // initWithSender: path leaves bodyData empty; force-archive the
     // attributed string ourselves so the daemon has a payload to ship.
     ensureItemBodyData(item, attributedText);
+    if (scheduledDelivery) {
+        if (![item respondsToSelector:@selector(bodyData)] ||
+            ![[item performSelector:@selector(bodyData)] length] ||
+            ![item respondsToSelector:@selector(setScheduleType:)] ||
+            ![item respondsToSelector:@selector(setScheduleState:)]) return nil;
+        ((void (*)(id, SEL, unsigned long long))objc_msgSend)(item, @selector(setScheduleType:), 2);
+        ((void (*)(id, SEL, unsigned long long))objc_msgSend)(item, @selector(setScheduleState:), 1);
+    }
 
     // Set extended fields on the item BEFORE wrapping. The IMMessage wrap's
     // `_imMessageItem` accessor returns a transient item rebuilt each call,
@@ -268,6 +282,10 @@ static id constructIMMessageViaItem(NSAttributedString *attributedText,
     [winv setArgument:&item atIndex:2];
     [winv setArgument:&nilSender atIndex:3];
     [winv setArgument:&nilSubject atIndex:4];
+    if (needsWrapContext) {
+        [winv setArgument:&nilSender atIndex:5];
+        [winv setArgument:&nilSender atIndex:6];
+    }
     [winv retainArguments];
     id result = invokeReturningObject(winv);
     if (standalone) {
