@@ -25,6 +25,7 @@
 ## Commit & Pull Request Guidelines
 - Follow the existing short, lowercase prefixes seen in history (`ci:`, `chore:`, `fix:`, `feat:`) with an imperative summary (e.g., `fix: handle missing attachments`).
 - PRs should include: brief description, steps to repro/verify, and outputs of `make lint` and `make test`. For CLI changes, include sample commands and before/after snippets.
+- Redact private message content and recipient details from evidence.
 - Keep changeset focused; avoid drive-by refactors unless they reduce risk or remove duplication in touched areas.
 
 ## Security & macOS Permissions
