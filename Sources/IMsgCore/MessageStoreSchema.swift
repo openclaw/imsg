@@ -1,6 +1,8 @@
 import SQLite
 
 struct MessageStoreSchema: Sendable {
+  let hasItemTypeColumn: Bool
+  let hasGroupTitleColumn: Bool
   let hasAttributedBody: Bool
   let hasReactionColumns: Bool
   let hasAssociatedMessageEmojiColumn: Bool
@@ -35,6 +37,8 @@ struct MessageStoreSchema: Sendable {
     )
     let chatColumns = try MessageStore.tableColumns(connection: connection, table: "chat")
 
+    self.hasItemTypeColumn = messageColumns.contains("item_type")
+    self.hasGroupTitleColumn = messageColumns.contains("group_title")
     self.hasAttributedBody = messageColumns.contains("attributedbody")
     self.hasReactionColumns = MessageStore.reactionColumnsPresent(in: messageColumns)
     self.hasAssociatedMessageEmojiColumn = messageColumns.contains("associated_message_emoji")
@@ -93,6 +97,8 @@ struct MessageStoreSchema: Sendable {
     hasIsReadColumn: Bool? = nil,
     hasDateReadColumn: Bool? = nil
   ) {
+    self.hasItemTypeColumn = base.hasItemTypeColumn
+    self.hasGroupTitleColumn = base.hasGroupTitleColumn
     self.hasAttributedBody = hasAttributedBody ?? base.hasAttributedBody
     self.hasReactionColumns = hasReactionColumns ?? base.hasReactionColumns
     self.hasAssociatedMessageEmojiColumn = base.hasAssociatedMessageEmojiColumn

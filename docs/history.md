@@ -149,3 +149,7 @@ and `unsent_at` timestamps in JSON. Retracted messages remain identifiable by
 ID/GUID but have empty text, attachments, and reactions. Human output marks them
 `[edited]` or `[unsent]`. The source database must expose the mutation columns;
 older database schemas keep their existing output. See the [JSON contract](json.md#edits-and-unsends).
+
+Group naming events retain their historical name. Human output shows
+`[group named "…"]` or `[group name removed]`; JSON exposes schema-aware
+`item_type` and `group_title` fields. See [Group names](json.md#group-names).

@@ -85,6 +85,8 @@ struct DecodedMessageRow {
   let editedAt: Date?
   let unsentAt: Date?
   let dateRead: Date?
+  let itemType: Int?
+  let groupTitle: Message.GroupTitle?
 }
 
 struct PollOptionTextCache {
@@ -109,6 +111,8 @@ struct MessageRowSelection {
   init(store: MessageStore, chatIDColumn: String? = nil) {
     let columns = MessageRowColumns.message(chatID: chatIDColumn == nil ? nil : "chat_id")
     let schema = store.schema
+    let itemTypeColumn = schema.hasItemTypeColumn ? "m.item_type" : "NULL"
+    let groupTitleColumn = schema.hasGroupTitleColumn ? "m.group_title" : "NULL"
     let bodyColumn = schema.hasAttributedBody ? "m.attributedBody" : "NULL"
     let guidColumn = schema.hasReactionColumns ? "m.guid" : "NULL"
     let associatedGuidColumn = schema.hasReactionColumns ? "m.associated_message_guid" : "NULL"
@@ -151,6 +155,7 @@ struct MessageRowSelection {
              \(associatedTypeColumn) AS \(columns.associatedType),
              \(associatedEmojiColumn) AS \(columns.associatedEmoji),
              (SELECT COUNT(*) FROM message_attachment_join maj WHERE maj.message_id = m.ROWID) AS \(columns.attachments),
+             \(itemTypeColumn) AS item_type, \(groupTitleColumn) AS group_title,
              \(bodyColumn) AS \(columns.body),
              \(threadOriginatorColumn) AS \(columns.threadOriginatorGUID),
              \(threadOriginatorPartColumn) AS \(columns.threadOriginatorPart),

@@ -36,7 +36,7 @@ extension MessageStore {
         cache: &parentCache
       )
 
-    return Message(
+    var message = Message(
       rowID: decoded.rowID,
       chatID: decoded.chatID,
       sender: decoded.sender,
@@ -69,6 +69,9 @@ extension MessageStore {
       editedAt: decoded.editedAt,
       unsentAt: decoded.unsentAt
     )
+    message.itemType = decoded.itemType
+    message.groupTitle = decoded.groupTitle
+    return message
   }
 
   func precedingTextMessageForURLPreview(_ preview: Message, db: Connection) throws -> Message? {

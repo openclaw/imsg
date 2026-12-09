@@ -256,3 +256,15 @@ See [Statistics](stats.md) for filtering, ordering, and timezone behavior.
 The JSON schema is treated as a public API. Field renames or removals are tracked in `CHANGELOG.md` with a "change" or "deprecation" note and gated to a minor release.
 
 The 0.2.0 → 0.3.0 cycle did one large rename (camelCase → snake_case). Since 0.3.0 the schema has been additive only.
+
+### Group names
+
+Message payloads include `item_type` when that column exists in the database.
+For a group rename (`item_type: 2`), `group_title` is the name stored on the
+event, or JSON `null` when the name was removed. An omitted `group_title` means
+the column is unavailable (or the row is not a rename); it never implies removal.
+The current `chat_name` may be stale and does not replace this historical value.
+These fields are shared by history, watch, search, and RPC. The `type` field
+retains its existing live edit/unsend meaning. Other group actions are not yet
+modeled beyond their raw item type. Human history/watch output describes renames
+as `[group named "…"]` or `[group name removed]`.
