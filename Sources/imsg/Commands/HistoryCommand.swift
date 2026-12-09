@@ -20,6 +20,9 @@ enum HistoryCommand {
         ],
         flags: [
           .make(
+            label: "editHistory", names: [.long("edit-history")],
+            help: "Include stored edit versions and withdrawn part indices"),
+          .make(
             label: "noContacts", names: [.long("no-contacts")],
             help: "Skip Contacts lookups and return raw handles"),
           .make(
@@ -81,6 +84,7 @@ enum HistoryCommand {
           message: message,
           includeAttachments: true,
           includeReactions: true,
+          includeEditHistory: values.flag("editHistory"),
           prefetchedAttachments: attachmentsByMessageID[message.rowID] ?? [],
           prefetchedReactions: reactionsByMessageID[message.rowID] ?? [],
           attachmentOptions: attachmentOptions,
@@ -103,6 +107,9 @@ enum HistoryCommand {
         ? "[unsent]"
         : message.editedAt != nil ? "[edited] " + content : content
       StdoutWriter.writeLine("\(timestamp) [\(direction)] \(sender): \(body)")
+      if values.flag("editHistory"), let history = try store.editHistory(for: message.rowID) {
+        for line in editHistoryDisplayLines(history) { StdoutWriter.writeLine(line) }
+      }
       if message.attachmentsCount > 0 {
         if showAttachments {
           let metas = try store.attachments(for: message.rowID, options: attachmentOptions)

@@ -56,6 +56,13 @@ not replay historical mutations. Refresh `history` after reconnecting or a
 buffer overflow. Multiple edits between polls may appear as only the latest
 state. See the [JSON contract](json.md#edits-and-unsends).
 
+## Stored edit history
+
+Pass `--edit-history` to include stored per-part versions and withdrawn indices.
+Historical text from withdrawn parts is suppressed. The default output omits
+this metadata. See [Opt-in edit history](json.md#opt-in-edit-history) for ordering
+and missing-timestamp semantics.
+
 ## Reactions
 
 By default, tapback events are excluded so the stream stays focused on actual messages. Opt in with `--reactions`:

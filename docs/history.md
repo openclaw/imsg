@@ -114,6 +114,13 @@ vote row without the Polls payload, so the recipient's poll did not update.
 6. Vote with `imsg poll vote --chat-id <id> --poll <poll-guid> --option-index 2`, then verify the new row has `poll.kind == "vote"`, the original GUID, and the selected option.
 7. If Apple changes the private Polls payload shape, verify the row still emits `poll.kind == "unknown"` with metadata and no raw payload bytes.
 
+## Stored edit history
+
+Pass `--edit-history` to include stored per-part versions and withdrawn indices.
+Historical text from withdrawn parts is suppressed. The default output omits
+this metadata. See [Opt-in edit history](json.md#opt-in-edit-history) for ordering
+and missing-timestamp semantics.
+
 ## Performance
 
 JSON history batches attachment and reaction lookups in one pass per request, so large `--limit` values stay cheap. Reading 1000 messages with `--attachments --json` is bound by SQLite, not by per-row queries.

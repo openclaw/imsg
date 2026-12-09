@@ -71,6 +71,7 @@ func buildMessagePayload(
   message: Message,
   includeAttachments: Bool,
   includeReactions: Bool,
+  includeEditHistory: Bool = false,
   prefetchedAttachments: [AttachmentMeta]? = nil,
   prefetchedReactions: [Reaction]? = nil,
   attachmentOptions: AttachmentQueryOptions = .default,
@@ -98,7 +99,7 @@ func buildMessagePayload(
       reactionSenderNames[reaction.rowID] = name
     }
   }
-  return try messagePayload(
+  var payload = try messagePayload(
     message: message,
     chatInfo: chatInfo,
     participants: participants,
@@ -107,4 +108,10 @@ func buildMessagePayload(
     senderName: senderName,
     reactionSenderNames: reactionSenderNames
   )
+  if includeEditHistory, let history = try store.editHistory(for: message.rowID) {
+    payload["edit_history"] = Dictionary(
+      uniqueKeysWithValues: history.versionsByPart.map { (String($0.key), $0.value) })
+    payload["unsent_parts"] = history.unsentParts
+  }
+  return payload
 }
