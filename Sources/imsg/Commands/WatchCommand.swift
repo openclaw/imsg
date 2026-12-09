@@ -30,6 +30,9 @@ enum WatchCommand {
         ],
         flags: [
           .make(
+            label: "editHistory", names: [.long("edit-history")],
+            help: "Include stored edit versions and withdrawn part indices"),
+          .make(
             label: "attachments", names: [.long("attachments")], help: "include attachment metadata"
           ),
           .make(
@@ -123,6 +126,7 @@ enum WatchCommand {
           message: message,
           includeAttachments: true,
           includeReactions: true,
+          includeEditHistory: values.flag("editHistory"),
           attachmentOptions: attachmentOptions,
           contactResolver: contacts
         )
@@ -150,6 +154,9 @@ enum WatchCommand {
         ? "[unsent]"
         : message.editedAt != nil ? "[edited] " + content : content
       StdoutWriter.writeLine("\(timestamp) [\(direction)] \(sender): \(body)")
+      if values.flag("editHistory"), let history = try store.editHistory(for: message.rowID) {
+        for line in editHistoryDisplayLines(history) { StdoutWriter.writeLine(line) }
+      }
       if message.attachmentsCount > 0 {
         if showAttachments {
           let metas = try store.attachments(for: message.rowID, options: attachmentOptions)

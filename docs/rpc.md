@@ -1014,3 +1014,10 @@ The ID/GUID identify the original message, and `created_at` remains its creation
 time. `since_rowid` replays insertions only; refresh history after a disconnect
 or overflow to reconcile mutations. See [edits and unsends](json.md#edits-and-unsends)
 for the full contract and polling limits.
+
+### Stored edit versions
+
+`messages.history`, `messages.after`, and `watch.subscribe` accept the optional
+boolean `include_edit_history` (default `false`). Their message payloads then
+include available `edit_history` and `unsent_parts` metadata under the
+[shared ordering and withdrawn-text contract](json.md#opt-in-edit-history).

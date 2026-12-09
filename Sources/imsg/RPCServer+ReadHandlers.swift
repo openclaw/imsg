@@ -67,7 +67,7 @@ extension RPCServer {
       method: "messages.history",
       supportedKeys: [
         "chat_id", "limit", "participants", "start", "end", "attachments",
-        "convert_attachments",
+        "convert_attachments", "include_edit_history",
       ]
     )
     guard let chatID = try params.int64("chat_id") else {
@@ -83,6 +83,7 @@ extension RPCServer {
     let participants = try params.stringArray("participants") ?? []
     let startISO = try params.string("start")
     let endISO = try params.string("end")
+    let includeEditHistory = try params.boolean("include_edit_history") ?? false
     let includeAttachments = try params.boolean("attachments") ?? false
     let attachmentOptions = AttachmentQueryOptions(
       convertUnsupported: try params.boolean("convert_attachments") ?? false)
@@ -104,6 +105,7 @@ extension RPCServer {
         message: message,
         includeAttachments: includeAttachments,
         includeReactions: true,
+        includeEditHistory: includeEditHistory,
         prefetchedReactions: reactionsByMessageID[message.rowID] ?? [],
         attachmentOptions: attachmentOptions,
         contactResolver: contactResolver

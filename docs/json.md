@@ -152,6 +152,31 @@ the original message, including its original creation date. Timestamp changes
 are compared per row, so delayed iCloud updates and equal timestamps on different
 rows are not skipped.
 
+### Opt-in edit history
+
+`history --edit-history` and `watch --edit-history` add `edit_history` and
+`unsent_parts` when stored metadata is available. RPC `messages.history`,
+`messages.after`, and `watch.subscribe` accept `include_edit_history: true`.
+Both fields are omitted by default and on databases without the summary column.
+
+`edit_history` maps canonical decimal part indices to arrays of stored text
+versions, oldest first. Positive version timestamps determine order; zero,
+missing, or invalid timestamps sort first, with original array order breaking
+ties. Parts are independent; JSON object key order is not significant. A zero
+`date_edited` does not hide stored versions. This is the stored history, not a
+promise of a complete edit log or an extra synthesized copy of the current text.
+
+`unsent_parts` is a sorted, deduplicated array of nonnegative withdrawn indices.
+Versions of those parts are always suppressed. A fully retracted message returns
+no historical text even if its summary still contains versions. Malformed part
+indices/entries are ignored. Malformed withdrawal metadata suppresses history;
+valid withdrawal indices remain available. Malformed or absent summary data adds no fields.
+For example: `"edit_history":{"0":["first","second"]},"unsent_parts":[1]`.
+
+Swift consumers can explicitly call `MessageStore.editHistory(for:)`; ordinary
+message reads do not decode or expose edit history. This is an on-demand read of
+the stored metadata at payload construction, including for watch snapshots.
+
 ### Reaction extensions
 
 Present on standalone reaction rows emitted by `imsg watch --reactions`,

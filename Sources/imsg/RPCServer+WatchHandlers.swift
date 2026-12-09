@@ -8,7 +8,8 @@ extension RPCServer {
       method: "watch.subscribe",
       supportedKeys: [
         "chat_id", "since_rowid", "participants", "start", "end", "attachments",
-        "convert_attachments", "include_reactions", "debounce_ms", "debounceMs",
+        "convert_attachments", "include_edit_history", "include_reactions", "debounce_ms",
+        "debounceMs",
         "buffer_limit", "bufferLimit",
       ]
     )
@@ -20,6 +21,7 @@ extension RPCServer {
     let participants = try params.stringArray("participants") ?? []
     let startISO = try params.string("start")
     let endISO = try params.string("end")
+    let includeEditHistory = try params.boolean("include_edit_history") ?? false
     let includeAttachments = try params.boolean("attachments") ?? false
     let attachmentOptions = AttachmentQueryOptions(
       convertUnsupported: try params.boolean("convert_attachments") ?? false)
@@ -86,6 +88,7 @@ extension RPCServer {
             message: message,
             includeAttachments: localIncludeAttachments,
             includeReactions: localIncludeReactions,
+            includeEditHistory: includeEditHistory,
             attachmentOptions: localAttachmentOptions,
             contactResolver: localContactResolver
           )
