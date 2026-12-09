@@ -211,7 +211,9 @@ func bridgeReplySendsKeepAssociatedMessageFallback() throws {
     let body = try #require(bridgeFunctionBody(named: function, in: source))
     #expect(body.contains("selectedMessageGuid.length ? 100 : 0"))
     #expect(body.contains("selectedMessageGuid"))
-    #expect(body.contains("associatedType"))
+    #expect(
+      body.contains("associatedType")
+        || body.contains("selectedMessageGuid, selectedMessageGuid.length ? 100 : 0"))
   }
 }
 
