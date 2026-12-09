@@ -14,11 +14,31 @@ import Testing
 func recoveredDirectChatReceiptStaysBoundToParticipantAndAccount(attachment: Bool, kind: String)
   throws
 {
+  let receipt = try recoveredReceipt(attachment: attachment, kind: kind, accountless: false)
+  #expect(receipt?.rowID == (kind == "correct" ? 99 : nil))
+  if kind == "correct" { #expect(receipt?.chatID == 2) }
+}
+
+// A stale chat without account_id recovers through the service's only account, so the
+// receipt is matched on GUID, participant and service, not account.
+@Test(
+  arguments: [false, true],
+  ["correct", "wrong-participant", "group", "wrong-service", "ambiguous", "not-recovered"])
+func accountlessRecoveredReceiptStaysBoundToParticipant(attachment: Bool, kind: String) throws {
+  let receipt = try recoveredReceipt(attachment: attachment, kind: kind, accountless: true)
+  #expect(receipt?.rowID == (kind == "correct" ? 99 : nil))
+  if kind == "correct" { #expect(receipt?.chatID == 2) }
+}
+
+private func recoveredReceipt(attachment: Bool, kind: String, accountless: Bool) throws
+  -> Message?
+{
   let store = try CommandTestDatabase.makeStoreForRPCDirectChat()
   let now = Date()
   let path = "/synthetic/imsg/unique-attempt/photo.png"
   try store.withConnection { db in
     try db.run("ALTER TABLE message ADD COLUMN guid TEXT")
+    if accountless { try db.run("UPDATE chat SET account_id = NULL WHERE ROWID = 1") }
     try db.run("DELETE FROM chat_handle_join WHERE chat_id = 1 AND handle_id = 2")
     try db.run(
       "INSERT INTO chat(ROWID, chat_identifier, guid, service_name, account_id) VALUES (2, '+123', ?, 'iMessage', ?)",
@@ -52,8 +72,7 @@ func recoveredDirectChatReceiptStaysBoundToParticipantAndAccount(attachment: Boo
     recipient: "", text: attachment ? "" : "nonce", attachmentPath: attachment ? path : "",
     service: .imessage, chatGUID: chat.guid, directParticipantTarget: target)
   options.usedDirectParticipantRecovery = kind != "not-recovered"
-  let receipt = try SentMessageVerifier.resolveSentMessageCandidate(
+  #expect(target.accountID == (accountless ? "" : "iMessage;+;me@icloud.com"))
+  return try SentMessageVerifier.resolveSentMessageCandidate(
     store: store, options: options, chatID: 1, since: now.addingTimeInterval(-2))
-  #expect(receipt?.rowID == (kind == "correct" ? 99 : nil))
-  if kind == "correct" { #expect(receipt?.chatID == 2) }
 }

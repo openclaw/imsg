@@ -94,7 +94,10 @@ package enum SentMessageVerifier {
       for guid in [target.chatGUID, "\(prefix);-;\(target.recipient)", "any;-;\(target.recipient)"]
       {
         guard let chat = try store.chatInfo(matchingExactGUID: guid),
-          chat.identifier == target.recipient, chat.accountID == target.accountID,
+          chat.identifier == target.recipient,
+          // An accountless target was sent from the service's only account (see
+          // MessageSender), so the account cannot be compared here.
+          target.accountID.isEmpty || chat.accountID == target.accountID,
           try store.participants(chatID: chat.id) == [target.recipient]
         else { continue }
         if !chatIDs.contains(chat.id) { chatIDs.append(chat.id) }

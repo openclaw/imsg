@@ -8,6 +8,7 @@ import Testing
     private(set) var services: [String] = []
     private(set) var useChatFlags: [String] = []
     private(set) var recipients: [String] = []
+    private(set) var directArguments: [[String]] = []
     var firstFailure: DeliveryDisposition?
 
     func run(_ source: String, _ arguments: [String]) throws {
@@ -16,6 +17,7 @@ import Testing
       services.append(service)
       useChatFlags.append(arguments[6])
       recipients.append(arguments[0])
+      directArguments.append(Array(arguments[7...9]))
       if let firstFailure, services.count == 1 {
         throw DeliveryFailure(
           disposition: firstFailure,
@@ -67,6 +69,55 @@ import Testing
     #expect(route.service == .sms)
     #expect(route.chatGUID.isEmpty && route.chatIdentifier.isEmpty)
     #expect(route.directParticipantTarget == nil)
+  }
+
+  // An accountless stale chat refused by the recovery (no single account of its service)
+  // fails not_started, so an auto send keeps the established SMS buddy fallback.
+  @Test
+  func accountlessStaleChatRefusalStillTakesAutoSMSFallback() throws {
+    let spy = RunnerSpy()
+    spy.firstFailure = .notStarted
+    let sender = MessageSender(runner: spy.run)
+    let target = try #require(
+      DirectParticipantTarget(
+        chat: ChatInfo(
+          id: 1, identifier: "+15551234567", guid: "any;-;+15551234567", name: "",
+          service: "SMS", accountID: nil),
+        participants: ["+15551234567"]))
+
+    let route = try sender.sendResolvingRoute(
+      MessageSendOptions(
+        recipient: "+15551234567", text: "hi", service: .auto,
+        chatGUID: "any;-;+15551234567", allowSMSFallback: true,
+        directParticipantTarget: target))
+
+    #expect(spy.services == ["auto", "sms"])
+    #expect(spy.useChatFlags == ["1", "0"])
+    #expect(spy.directArguments.first == ["", "+15551234567", "sms"])
+    #expect(route.service == .sms)
+    #expect(route.directParticipantTarget == nil)
+  }
+
+  @Test
+  func accountlessStaleChatRefusalIsFinalWithoutFallback() throws {
+    let spy = RunnerSpy()
+    spy.firstFailure = .notStarted
+    let sender = MessageSender(runner: spy.run)
+    let target = try #require(
+      DirectParticipantTarget(
+        chat: ChatInfo(
+          id: 1, identifier: "+15551234567", guid: "any;-;+15551234567", name: "",
+          service: "SMS", accountID: nil),
+        participants: ["+15551234567"]))
+
+    #expect(throws: DeliveryFailure.self) {
+      try sender.send(
+        MessageSendOptions(
+          recipient: "+15551234567", text: "hi", service: .sms,
+          chatGUID: "any;-;+15551234567", allowSMSFallback: true,
+          directParticipantTarget: target))
+    }
+    #expect(spy.services == ["sms"])
   }
 
   @Test

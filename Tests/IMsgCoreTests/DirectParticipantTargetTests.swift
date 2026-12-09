@@ -16,7 +16,7 @@ private func participantTarget(
 }
 
 @Test
-func directParticipantTargetRequiresVerifiedDirectMembershipAndAccount() {
+func directParticipantTargetRequiresVerifiedDirectMembership() {
   #expect(participantTarget()?.recipient == "friend@example.com")
   #expect(participantTarget()?.accountID == "test-account")
   #expect(participantTarget()?.service == .imessage)
@@ -27,21 +27,21 @@ func directParticipantTargetRequiresVerifiedDirectMembershipAndAccount() {
   #expect(participantTarget(participants: []) == nil)
   #expect(participantTarget(participants: ["other@example.com"]) == nil)
   #expect(participantTarget(participants: ["friend@example.com", "other@example.com"]) == nil)
-  #expect(participantTarget(accountID: nil) == nil)
-  #expect(participantTarget(accountID: "  ") == nil)
+  #expect(participantTarget(accountID: nil)?.accountID == "")
+  #expect(participantTarget(accountID: "  ")?.accountID == "")
   #expect(participantTarget(service: "RCS") == nil)
 }
 
-@Test
-func directParticipantTargetIsBoundToOriginalChat() throws {
+@Test(arguments: [("test-account", "test-account"), (nil, ""), ("  ", "")] as [(String?, String)])
+func directParticipantTargetIsBoundToOriginalChat(account: String?, expected: String) throws {
   var captured: [String] = []
   let sender = MessageSender(runner: { _, arguments in captured = arguments })
-  let target = try #require(participantTarget())
+  let target = try #require(participantTarget(accountID: account))
   try sender.send(
     MessageSendOptions(
       recipient: "", text: "hello", chatGUID: target.chatGUID,
       directParticipantTarget: target))
-  #expect(Array(captured[7...]) == ["test-account", "friend@example.com", "imessage"])
+  #expect(Array(captured[7...9]) == [expected, "friend@example.com", "imessage"])
   try sender.send(
     MessageSendOptions(
       recipient: "", text: "hello", chatGUID: "iMessage;+;group",

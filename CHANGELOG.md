@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Send to a number whose old conversation was deleted in Messages and has no stored account, instead of failing before dispatch with `-1728`: the stale-chat recovery now uses the chat service's account when exactly one exists (#426).
+
 - Export the in-process `IMsgRPC` library with a one-shot server, injectable output, and unchanged CLI protocol. Thanks @azuretek! (#352, #353)
 
 - Preserve group naming and name-removal events in history, watch, and RPC with schema-aware `item_type` and `group_title` metadata (#372, thanks @logananderson).

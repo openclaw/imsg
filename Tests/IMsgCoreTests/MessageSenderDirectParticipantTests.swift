@@ -13,7 +13,10 @@ import Testing
     text: String = "hello",
     attachment: Bool = false,
     accountError: Int = 0,
-    smsAccount: Bool = false
+    smsAccount: Bool = false,
+    directRecipient: String = "friend@example.com",
+    directService: String = "imessage",
+    serviceAccounts: Int = 1
   ) throws -> String {
     var source = ""
     var arguments: [String] = []
@@ -24,7 +27,7 @@ import Testing
       MessageSendOptions(
         recipient: "friend@example.com", text: text, service: .imessage,
         chatGUID: "iMessage;-;friend@example.com", allowSMSFallback: false))
-    arguments = Array(arguments.prefix(7)) + [account, "friend@example.com", "imessage"]
+    arguments = Array(arguments.prefix(7)) + [account, directRecipient, directService]
     if attachment {
       arguments[3] = "/tmp/synthetic-attachment"
       arguments[4] = "1"
@@ -35,6 +38,8 @@ import Testing
       ("set targetChat to get chat id chatId", "set targetChat to my lookupChat()"),
       ("set targetChat to chat id chatId", "set targetChat to my lookupChat()"),
       ("get account id directAccountID", "my lookupAccount()"),
+      ("(every account whose service type is iMessage)", "my serviceAccounts(\"iMessage\")"),
+      ("(every account whose service type is SMS)", "my serviceAccounts(\"SMS\")"),
       ("service type of targetAccount", "my accountService()"),
       ("get buddy directRecipient of targetAccount", "\"participant\""),
       ("send theMessage to targetChat", "my dispatchMessage(targetChat)"),
@@ -58,6 +63,13 @@ import Testing
           if \(accountError) is not 0 then error number \(accountError)
           return "account"
       end lookupAccount
+      on serviceAccounts(kind)
+          set found to {}
+          repeat \(serviceAccounts) times
+              set end of found to kind & " account"
+          end repeat
+          return found
+      end serviceAccounts
       on accountService()
           using terms from application "Messages"
               return \(smsAccount ? "SMS" : "iMessage")
@@ -111,7 +123,45 @@ import Testing
 
   @Test
   func unverifiedChatDoesNotRecover() throws {
-    #expect(try runDirectChatScript(account: "") == "IMSG_RESULT\tfailure\tnot_started\t-1728")
+    #expect(
+      try runDirectChatScript(account: "", directRecipient: "", directService: "")
+        == "IMSG_RESULT\tfailure\tnot_started\t-1728")
+  }
+
+  @Test
+  func accountlessStaleChatUsesTheServicesOnlyAccount() throws {
+    #expect(
+      try runDirectChatScript(account: "") == "IMSG_RESULT\tok\trecovered\t0|1|participant")
+    #expect(
+      try runDirectChatScript(account: "", smsAccount: true, directService: "sms")
+        == "IMSG_RESULT\tok\trecovered\t0|1|participant")
+    #expect(
+      try runDirectChatScript(account: "", attachment: true)
+        == "IMSG_RESULT\tok\trecovered\t0|2|participant")
+  }
+
+  @Test(arguments: [0, 2])
+  func accountlessStaleChatRefusesMissingOrAmbiguousAccounts(count: Int) throws {
+    #expect(
+      try runDirectChatScript(account: "", serviceAccounts: count)
+        == "IMSG_RESULT\tfailure\tnot_started\t-1728")
+    #expect(
+      try runDirectChatScript(account: "", directService: "sms", serviceAccounts: count)
+        == "IMSG_RESULT\tfailure\tnot_started\t-1728")
+  }
+
+  @Test
+  func accountlessStaleChatKeepsTheServiceCheck() throws {
+    #expect(
+      try runDirectChatScript(account: "", smsAccount: true)
+        == "IMSG_RESULT\tfailure\tnot_started\t-1728")
+  }
+
+  @Test
+  func accountlessDispatchErrorsNeverRecover() throws {
+    #expect(
+      try runDirectChatScript(sendError: -1728, account: "")
+        == "IMSG_RESULT\tfailure\tmay_have_completed\t-1728")
   }
 
   @Test

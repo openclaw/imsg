@@ -256,10 +256,24 @@ public struct MessageSender {
                   try
                       set targetChat to get chat id chatId
                   on error lookupMessage number lookupNumber
-                      if lookupNumber is not -1728 or directAccountID is "" then
+                      if lookupNumber is not -1728 or directRecipient is "" then
                           error number lookupNumber
                       end if
-                      set targetAccount to get account id directAccountID
+                      if directAccountID is "" then
+                          -- Old chats can lack account_id: use the service's account only
+                          -- when exactly one exists, rather than choosing arbitrarily. A
+                          -- refusal is not_started, so an auto send may still take the
+                          -- caller's SMS fallback.
+                          if directService is "imessage" then
+                              set candidateAccounts to (every account whose service type is iMessage)
+                          else
+                              set candidateAccounts to (every account whose service type is SMS)
+                          end if
+                          if (count of candidateAccounts) is not 1 then error number -1728
+                          set targetAccount to item 1 of candidateAccounts
+                      else
+                          set targetAccount to get account id directAccountID
+                      end if
                       if directService is "imessage" then
                           if (service type of targetAccount) is not iMessage then error number -1728
                       else

@@ -12,14 +12,14 @@ public struct DirectParticipantTarget: Sendable, Equatable {
     guard
       parts.count == 3, parts[1] == "-", parts[2] == chat.identifier,
       !chat.identifier.isEmpty, participants == [chat.identifier],
-      let accountID = chat.accountID?.trimmingCharacters(in: .whitespacesAndNewlines),
-      !accountID.isEmpty,
       let service = MessageService(rawValue: chat.service.lowercased()), service != .auto,
       parts[0].lowercased() == chat.service.lowercased() || parts[0] == "any"
     else { return nil }
     self.chatGUID = chat.guid
     self.recipient = chat.identifier
-    self.accountID = accountID
+    // Old chats can have no account_id; the send script then uses the chat's
+    // service account, and only when exactly one exists.
+    self.accountID = chat.accountID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     self.service = service
   }
 }
