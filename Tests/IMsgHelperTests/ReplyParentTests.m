@@ -29,6 +29,7 @@ static NSString *existingThread;
 static BOOL registryRaises;
 static NSUInteger registryRaiseCount;
 static id dispatched;
+static NSUInteger dispatchCount;
 
 @interface ReplyPart : NSObject
 @property NSString *guid;
@@ -105,7 +106,7 @@ static NSString *fixtureThreadIdentifier(id part) {
 @end
 @implementation ReplyChat
 - (NSString *)guid { return @"iMessage;+;reply-test"; }
-- (void)sendMessage:(id)message { dispatched = message; }
+- (void)sendMessage:(id)message { dispatched = message; dispatchCount++; }
 @end
 
 @interface ReplyRegistry : NSObject
@@ -171,6 +172,22 @@ int main(void) {
         check([ordinary[@"success"] boolValue], @"An ordinary reply still sends");
         check([((ReplyMessage *)dispatched).threadIdentifier isEqual:@"r:0:0:6:parent-guid"],
               @"An ordinary reply keeps its native thread identifier");
+
+        dispatched = nil;
+        dispatchCount = 0;
+        NSDictionary *multipart = processV2Envelope(@{
+            @"id": @"multipart-reply", @"action": @"send-multipart",
+            @"params": @{
+                @"chatGuid": @"iMessage;+;reply-test", @"selectedMessageGuid": @"parent-guid",
+                @"parts": @[@{@"text": @"first"}, @{@"text": @"second"}]
+            }
+        });
+        check([multipart[@"success"] boolValue] && dispatched != nil && dispatchCount == 1,
+              @"A multipart reply dispatches one native message");
+        check([((ReplyMessage *)dispatched).threadIdentifier isEqual:@"r:0:0:6:parent-guid"],
+              @"A multipart reply keeps its native thread identifier");
+        check([((ReplyMessage *)dispatched).threadOriginator isKindOfClass:ReplyParent.class],
+              @"A multipart reply keeps the resolved parent message");
 
         parentChatItems = @[[ReplyAssociated new], part(@"other-part")];
         NSDictionary *mixed = sendReplyV2(@"mixed");

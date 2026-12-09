@@ -8,8 +8,8 @@ enum SendMultipartCommand {
     abstract: "Send a multi-part message",
     discussion: """
       Pass --parts as a JSON array (e.g., '[{"text":"hi"},{"text":"there"}]')
-      or via --parts-file pointing at a .json file. v1 supports text-only
-      parts; mention/file parts are a future enhancement.
+      or via --parts-file pointing at a .json file. Each part contains text or file.
+      Parts keep their order in one message; file parts require the current bridge.
       """,
     signature: CommandSignatures.withRuntimeFlags(
       CommandSignature(
@@ -31,7 +31,13 @@ enum SendMultipartCommand {
     try await run(values: values, runtime: runtime)
   }
 
-  static func run(values: ParsedValues, runtime: RuntimeOptions) async throws {
+  static func run(
+    values: ParsedValues, runtime: RuntimeOptions,
+    invokeBridge: @escaping BridgeInvoker = { action, params in
+      try await IMsgBridgeClient.shared.invoke(action: action, params: params)
+    },
+    stageAttachment: @escaping AttachmentStager = MessageSender.stageAttachmentForMessagesApp
+  ) async throws {
     guard let chat = values.option("chat"), !chat.isEmpty else {
       throw ParsedValuesError.missingOption("chat")
     }
@@ -49,14 +55,16 @@ enum SendMultipartCommand {
     else {
       throw ParsedValuesError.invalidOption("parts")
     }
-    var params: [String: Any] = ["chatGuid": chat, "parts": parts]
+    let request = try MultipartMessageParts(parts)
+    let prepared = try await request.prepared(invoke: invokeBridge, stage: stageAttachment)
+    var params: [String: Any] = ["chatGuid": chat, "parts": prepared]
     if let effect = values.option("effect"), !effect.isEmpty {
       params["effectId"] = ExpressiveSendEffect.expand(effect)
     }
     if let subject = values.option("subject"), !subject.isEmpty { params["subject"] = subject }
 
     _ = try await BridgeOutput.invokeAndEmit(
-      action: .sendMultipart, params: params, runtime: runtime
+      action: .sendMultipart, params: params, runtime: runtime, invokeBridge: invokeBridge
     ) { data in
       let guid = (data["messageGuid"] as? String) ?? ""
       let count = (data["parts_count"] as? Int) ?? 0

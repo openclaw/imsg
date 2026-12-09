@@ -405,6 +405,7 @@ static NSDictionary* handleStatus(NSInteger requestId, NSDictionary *params) {
         @"v2_ready": @(rpcInboxTimer != nil),
         @"helper_version": @IMSG_BRIDGE_HELPER_VERSION,
         @"attachment_metadata": @YES,
+        @"multipart_attachments": @YES,
         @"client_message_guid": @(clientMessageGuid),
         @"selectors": selectors
     });

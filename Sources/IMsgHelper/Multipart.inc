@@ -1,99 +1,157 @@
+static NSAttributedString *buildAttachmentAttributed(NSString *transferGuid,
+                                                     NSString *filename,
+                                                     NSInteger partIndex);
+
+typedef IMFileTransfer *(^MultipartTransferPreparer)(NSString *, NSString **);
+typedef BOOL (^MultipartTransferRegistrar)(IMFileTransfer *, NSString **);
+
+static NSString *validateMultipartParts(id rawParts) {
+    if (![rawParts isKindOfClass:NSArray.class] || [rawParts count] == 0 || [rawParts count] > 20) {
+        return @"parts must contain between 1 and 20 parts";
+    }
+    NSSet *allowed = [NSSet setWithArray:@[@"text", @"filePath", @"textFormatting", @"mentions"]];
+    for (id raw in rawParts) {
+        if (![raw isKindOfClass:NSDictionary.class]) return @"Each part must be an object";
+        NSDictionary *part = raw;
+        for (id key in part) {
+            if (![allowed containsObject:key]) return @"Unknown multipart part field";
+        }
+        BOOL hasText = part[@"text"] != nil;
+        BOOL hasFile = part[@"filePath"] != nil;
+        if (hasText == hasFile) return @"Each part must contain exactly one of text or filePath";
+        id value = part[hasFile ? @"filePath" : @"text"];
+        if (![value isKindOfClass:NSString.class] || ![value length]) return @"Empty or invalid multipart part";
+        if (hasFile && part.count != 1) return @"File parts cannot include formatting or mentions";
+        for (NSString *key in @[@"textFormatting", @"mentions"]) {
+            if (part[key] && ![part[key] isKindOfClass:NSArray.class]) return @"Invalid multipart text metadata";
+        }
+    }
+    return nil;
+}
+
+static NSAttributedString *prepareMultipartBody(NSArray *parts, MultipartTransferPreparer prepare,
+                                                NSArray **outTransfers, NSString **outError) {
+    NSString *validationError = validateMultipartParts(parts);
+    if (validationError) {
+        if (outError) *outError = validationError;
+        return nil;
+    }
+    NSMutableAttributedString *body = [[NSMutableAttributedString alloc] init];
+    NSMutableArray *transfers = [NSMutableArray array];
+    NSInteger index = 0;
+    for (NSDictionary *part in parts) {
+        NSAttributedString *segment = nil;
+        NSString *path = part[@"filePath"];
+        if (path) {
+            NSString *error = nil;
+            IMFileTransfer *transfer = prepare(path, &error);
+            if (!transfer || ![transfer guid].length) {
+                if (outError) *outError = error ?: @"Could not prepare multipart attachment";
+                return nil;
+            }
+            [transfers addObject:transfer];
+            segment = buildAttachmentAttributed([transfer guid], path.lastPathComponent, index);
+        } else {
+            NSString *text = part[@"text"];
+            NSArray *formatting = part[@"textFormatting"];
+            segment = formatting.count ? buildFormattedAttributed(text, formatting, index)
+                                       : buildPlainAttributed(text, index);
+            if (part[@"mentions"]) {
+                segment = mentionedAttributed(segment, part[@"mentions"], outError);
+                if (!segment) return nil;
+            }
+        }
+        [body appendAttributedString:segment];
+        index++;
+    }
+    if (outTransfers) *outTransfers = transfers;
+    return body;
+}
+
+static BOOL registerMultipartTransfers(NSArray *transfers, MultipartTransferRegistrar registrar,
+                                       NSString **outError) {
+    for (IMFileTransfer *transfer in transfers) {
+        if (!registrar(transfer, outError)) return NO;
+    }
+    return YES;
+}
+
 static NSDictionary *handleSendMultipart(NSInteger requestId, NSDictionary *params) {
     NSString *chatGuid = params[@"chatGuid"];
     NSArray *parts = params[@"parts"];
     NSString *effectId = params[@"effectId"];
     NSString *subject = params[@"subject"];
     NSString *selectedMessageGuid = params[@"selectedMessageGuid"];
-
-    if (!chatGuid.length) return errorResponse(requestId, @"Missing chatGuid");
-    if (![parts isKindOfClass:[NSArray class]] || parts.count == 0) {
-        return errorResponse(requestId, @"Missing or empty parts array");
+    if (![chatGuid isKindOfClass:NSString.class] || !chatGuid.length) {
+        return errorResponseWithDisposition(requestId, @"Missing chatGuid", @"not_started");
     }
-
+    NSString *validationError = validateMultipartParts(parts);
+    if (validationError) return errorResponseWithDisposition(requestId, validationError, @"not_started");
     IMChat *chat = resolveChatByGuid(chatGuid);
-    if (!chat) {
-        return errorResponse(requestId,
-            [NSString stringWithFormat:@"Chat not found: %@", chatGuid]);
-    }
+    if (!chat) return errorResponseWithDisposition(requestId, @"Chat not found", @"not_started");
 
-    NSMutableAttributedString *body = [[NSMutableAttributedString alloc] init];
-    NSInteger partIndex = 0;
-    for (NSDictionary *part in parts) {
-        if (![part isKindOfClass:[NSDictionary class]]) continue;
-        NSString *text = part[@"text"];
-        if (!text.length) continue;
-        NSArray *partFormatting = part[@"textFormatting"];
-        NSAttributedString *seg;
-        if ([partFormatting isKindOfClass:[NSArray class]] && partFormatting.count > 0) {
-            seg = buildFormattedAttributed(text, partFormatting, partIndex);
-        } else {
-            seg = buildPlainAttributed(text, partIndex);
-        }
-        id partMentions = part[@"mentions"];
-        if (partMentions) {
-            NSString *mentionError = nil;
-            seg = mentionedAttributed(seg, partMentions, &mentionError);
-            if (!seg) {
-                return errorResponseWithDisposition(requestId, mentionError, @"not_started");
-            }
-        }
-        [body appendAttributedString:seg];
-        partIndex++;
-    }
-    if (body.length == 0) {
-        return errorResponse(requestId, @"No usable parts");
-    }
-
-    NSAttributedString *subjectAttr = subject.length
-        ? buildPlainAttributed(subject, 0)
-        : nil;
-    long long associatedType = selectedMessageGuid.length ? 100 : 0;
-
+    BOOL dispatchAttempted = NO;
     @try {
         id parentMessage = nil;
         id parentItem = nil;
         NSString *threadIdentifier = nil;
         if (selectedMessageGuid.length) {
-            threadIdentifier = deriveThreadIdentifier(chat, selectedMessageGuid,
-                                                      &parentMessage,
-                                                      &parentItem);
+            threadIdentifier = deriveThreadIdentifier(chat, selectedMessageGuid, &parentMessage, &parentItem);
             if (!threadIdentifier.length) {
                 return errorResponseWithDisposition(requestId,
                     @"Could not resolve reply thread; message was not sent", @"not_started");
             }
-            debugLog(@"handleSendMultipart: parent=%@ threadId=%@",
-                     selectedMessageGuid, threadIdentifier ?: @"(none)");
         } else {
             clearThreadContextForChat(chat, nil);
         }
-        id imMessage = buildIMMessage(body, subjectAttr, effectId, threadIdentifier,
-                                      parentItem,
-                                      selectedMessageGuid, associatedType,
-                                      NSMakeRange(0, body.length),
-                                      nil, @[], NO, NO, nil);
+
+        NSString *preparationError = nil;
+        NSArray *transfers = nil;
+        NSAttributedString *body = prepareMultipartBody(parts, ^IMFileTransfer *(NSString *path, NSString **error) {
+            NSDictionary *attrs = [NSFileManager.defaultManager attributesOfItemAtPath:path error:nil];
+            if (![attrs[NSFileType] isEqual:NSFileTypeRegular] || pathHasSymlinkComponent(path)) {
+                if (error) *error = @"Multipart attachment must be a regular file without symlinks";
+                return nil;
+            }
+            NSURL *url = [NSURL fileURLWithPath:path];
+            return prepareOutgoingTransfer(url, url.lastPathComponent, chatGuid,
+                IMsgOutgoingTransferKindAttachment, nil, NULL, error);
+        }, &transfers, &preparationError);
+        if (!body) {
+            return errorResponseWithDisposition(requestId,
+                preparationError ?: @"Could not construct multipart body", @"not_started");
+        }
+        NSMutableArray *transferGuids = [NSMutableArray array];
+        for (IMFileTransfer *transfer in transfers) [transferGuids addObject:[transfer guid]];
+        NSAttributedString *subjectAttr = subject.length ? buildPlainAttributed(subject, 0) : nil;
+        id imMessage = buildIMMessage(body, subjectAttr, effectId, threadIdentifier, parentItem,
+            selectedMessageGuid, selectedMessageGuid.length ? 100 : 0, NSMakeRange(0, body.length),
+            nil, transferGuids, NO, NO, nil);
         if (!imMessage) {
-            return errorResponse(requestId, @"Could not construct multipart IMMessage");
+            return errorResponseWithDisposition(requestId, @"Could not construct multipart IMMessage", @"not_started");
         }
-        if (parentMessage
-            && [imMessage respondsToSelector:@selector(setThreadOriginator:)]) {
-            [imMessage performSelector:@selector(setThreadOriginator:)
-                            withObject:parentMessage];
+        if (parentMessage && [imMessage respondsToSelector:@selector(setThreadOriginator:)]) {
+            [imMessage performSelector:@selector(setThreadOriginator:) withObject:parentMessage];
         }
-        if (threadIdentifier
-            && [imMessage respondsToSelector:@selector(setThreadIdentifier:)]) {
-            [imMessage performSelector:@selector(setThreadIdentifier:)
-                            withObject:threadIdentifier];
+        if (threadIdentifier && [imMessage respondsToSelector:@selector(setThreadIdentifier:)]) {
+            [imMessage performSelector:@selector(setThreadIdentifier:) withObject:threadIdentifier];
         }
+        if (!registerMultipartTransfers(transfers, ^BOOL(IMFileTransfer *transfer, NSString **error) {
+            return registerPreparedTransfer(transfer, error);
+        }, &preparationError)) {
+            return errorResponseWithDisposition(requestId,
+                preparationError ?: @"Could not register multipart transfer", @"not_started");
+        }
+        dispatchAttempted = YES;
         dispatchIMMessageInChat(chat, imMessage, threadIdentifier, parentItem);
-        NSString *guid = outgoingMessageGuid(imMessage);
         return successResponse(requestId, @{
-            @"chatGuid": chatGuid,
-            @"messageGuid": guid ?: @"",
-            @"parts_count": @(partIndex)
+            @"chatGuid": chatGuid, @"messageGuid": outgoingMessageGuid(imMessage) ?: @"",
+            @"parts_count": @(parts.count), @"transferGuids": transferGuids
         });
     } @catch (NSException *exception) {
-        return errorResponse(requestId,
-            [NSString stringWithFormat:@"send-multipart failed: %@", exception.reason]);
+        return errorResponseWithDisposition(requestId,
+            [NSString stringWithFormat:@"send-multipart failed: %@", exception.reason],
+            dispatchAttempted ? @"unknown" : @"not_started");
     }
 }
 
