@@ -14,6 +14,7 @@ sudo docker run --rm -v "$ROOT:/workspace" -w /workspace swift:6.4.1-noble@sha25
   swift package resolve
   scripts/patch-deps.sh
   swift test -j 2
+  scripts/test-rpc-library.sh
   swift build -j 2 --product imsg
   .build/debug/imsg completions bash > /dev/null
   scripts/build-linux.sh

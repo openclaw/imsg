@@ -1,12 +1,12 @@
 import Foundation
 import IMsgCore
 
-struct MultipartMessageParts {
-  let parts: [[String: Any]]
-  let hasFiles: Bool
-  let hasMentions: Bool
+package struct MultipartMessageParts {
+  package let parts: [[String: Any]]
+  package let hasFiles: Bool
+  package let hasMentions: Bool
 
-  init(_ rawParts: [[String: Any]]) throws {
+  package init(_ rawParts: [[String: Any]]) throws {
     guard !rawParts.isEmpty, rawParts.count <= 20 else {
       throw RPCError.invalidParams("parts must contain between 1 and 20 parts")
     }
@@ -52,7 +52,7 @@ struct MultipartMessageParts {
     self.hasMentions = hasMentions
   }
 
-  func prepared(
+  package func prepared(
     invoke: BridgeInvoker, stage: AttachmentStager
   ) async throws -> [[String: Any]] {
     if hasFiles || hasMentions {
@@ -79,7 +79,7 @@ struct MultipartMessageParts {
     }
   }
 
-  func staged(using stage: (String) throws -> String) throws -> [[String: Any]] {
+  package func staged(using stage: (String) throws -> String) throws -> [[String: Any]] {
     try parts.map { part in
       guard let path = part["filePath"] as? String else { return part }
       return ["filePath": try stage(path)]

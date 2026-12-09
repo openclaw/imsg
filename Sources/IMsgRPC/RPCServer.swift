@@ -8,12 +8,12 @@ typealias SentMessageResolver = (
   _ sentAt: Date
 ) async throws -> Message?
 
-typealias BridgeInvoker = (
+package typealias BridgeInvoker = (
   _ action: BridgeAction,
   _ params: [String: Any]
 ) async throws -> [String: Any]
 
-typealias AttachmentStager = (_ path: String) throws -> String
+package typealias AttachmentStager = (_ path: String) throws -> String
 typealias StickerStager = (_ path: String) throws -> PreparedStickerAsset
 
 enum RPCExecutionResult: Sendable, Equatable {
@@ -25,7 +25,9 @@ struct RPCMutationPoisonSignal: Error, Sendable {
   let failure: DeliveryFailure
 }
 
-protocol RPCOutput: Sendable {
+/// Where the server writes each JSON-RPC message. `RPCWriter` serializes them as lines of JSON;
+/// a host can supply its own to keep the messages in memory.
+public protocol RPCOutput: Sendable {
   func sendResponse(id: Any, result: Any)
   func sendError(id: Any?, error: RPCError)
   func sendNotification(method: String, params: Any)

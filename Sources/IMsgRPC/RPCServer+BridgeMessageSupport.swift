@@ -35,7 +35,7 @@ func rpcMessageGUIDParam(_ params: RPCParameters) throws -> String? {
   return trimmed.isEmpty ? nil : trimmed
 }
 
-func normalizeBridgeReactionType(_ raw: String, remove: Bool = false) throws -> String {
+package func normalizeBridgeReactionType(_ raw: String, remove: Bool = false) throws -> String {
   var value = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
   if value.isEmpty {
     throw RPCError.invalidParams("reaction, kind, or emoji is required")
@@ -75,7 +75,7 @@ func normalizeBridgeReactionType(_ raw: String, remove: Bool = false) throws -> 
 }
 
 /// A single emoji with no classic kind, sent as a custom (2006) tapback.
-func customTapbackEmoji(_ raw: String) -> String? {
+package func customTapbackEmoji(_ raw: String) -> String? {
   let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
   guard value.count == 1, (try? normalizeBridgeReactionType(value)) == nil,
     let first = value.unicodeScalars.first, first.properties.isEmoji,
@@ -84,7 +84,7 @@ func customTapbackEmoji(_ raw: String) -> String? {
   return value
 }
 
-func bridgeSupportsEmojiTapbacks(_ status: [String: Any]) -> Bool {
+package func bridgeSupportsEmojiTapbacks(_ status: [String: Any]) -> Bool {
   let selectors = status["selectors"] as? [String: Any]
   return selectors?["emojiTapbackMessage"] as? Bool == true
 }
@@ -297,7 +297,7 @@ extension RPCServer {
     guard let info, !info.guid.isEmpty else {
       throw RPCError.invalidParams("rich links require an existing chat")
     }
-    guard SendRichCommand.isRichLinkChatCandidate(info) else {
+    guard isRichLinkChatCandidate(info) else {
       throw RPCError.invalidParams("rich links require an iMessage chat")
     }
     return info

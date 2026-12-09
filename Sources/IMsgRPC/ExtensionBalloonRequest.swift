@@ -4,23 +4,23 @@ import IMsgCore
 /// A balloon for a third-party iMessage app extension, checked by the CLI and
 /// RPC before the bridge call. The helper repeats the safety checks in
 /// `ExtensionBalloon.inc`.
-struct ExtensionBalloonRequest {
-  static let balloonIDPrefix = "com.apple.messages.MSMessageExtensionBalloonPlugin:"
+package struct ExtensionBalloonRequest {
+  package static let balloonIDPrefix = "com.apple.messages.MSMessageExtensionBalloonPlugin:"
 
-  var balloonID: String
-  var url: String
-  var appName: String
-  var summary: String
-  var caption: String?
-  var subcaption: String?
-  var sessionID: String?
-  var replaceGUID: String?
+  package var balloonID: String
+  package var url: String
+  package var appName: String
+  package var summary: String
+  package var caption: String?
+  package var subcaption: String?
+  package var sessionID: String?
+  package var replaceGUID: String?
 
-  enum ValidationError: Error, CustomStringConvertible, Equatable {
+  package enum ValidationError: Error, CustomStringConvertible, Equatable {
     case balloonID, url, urlAndURLFile, sessionID, replaceNeedsSession
     case blank(String)
 
-    var description: String {
+    package var description: String {
       switch self {
       case .balloonID:
         return "balloon id must be \(ExtensionBalloonRequest.balloonIDPrefix)<TEAMID>:<bundle id>"
@@ -34,9 +34,24 @@ struct ExtensionBalloonRequest {
     }
   }
 
+  package init(
+    balloonID: String, url: String, appName: String, summary: String,
+    caption: String? = nil, subcaption: String? = nil, sessionID: String? = nil,
+    replaceGUID: String? = nil
+  ) {
+    self.balloonID = balloonID
+    self.url = url
+    self.appName = appName
+    self.summary = summary
+    self.caption = caption
+    self.subcaption = subcaption
+    self.sessionID = sessionID
+    self.replaceGUID = replaceGUID
+  }
+
   /// `<prefix><team>:<bundle id>`, refusing Apple's team (0000000000) and
   /// `com.apple.` bundles.
-  static func isThirdPartyBalloonID(_ value: String) -> Bool {
+  package static func isThirdPartyBalloonID(_ value: String) -> Bool {
     guard value.hasPrefix(balloonIDPrefix) else { return false }
     let parts = value.dropFirst(balloonIDPrefix.count).split(
       separator: ":", omittingEmptySubsequences: false)
@@ -46,14 +61,14 @@ struct ExtensionBalloonRequest {
 
   /// Trims an optional value. A value that was given but is blank is an
   /// error, so `--replace ""` can't turn an update into a new balloon.
-  static func optional(_ value: String?, name: String) throws -> String? {
+  package static func optional(_ value: String?, name: String) throws -> String? {
     guard let value else { return nil }
     let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { throw ValidationError.blank(name) }
     return trimmed
   }
 
-  func validate() throws {
+  package func validate() throws {
     guard Self.isThirdPartyBalloonID(balloonID) else { throw ValidationError.balloonID }
     // Strict parsing, as in the helper: invalid characters are refused, not
     // percent-encoded.
@@ -64,7 +79,7 @@ struct ExtensionBalloonRequest {
     if replaceGUID != nil, sessionID == nil { throw ValidationError.replaceNeedsSession }
   }
 
-  func bridgeParams(chatGUID: String) -> [String: Any] {
+  package func bridgeParams(chatGUID: String) -> [String: Any] {
     var params: [String: Any] = [
       "chatGuid": chatGUID,
       "balloonBundleID": balloonID,

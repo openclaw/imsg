@@ -67,6 +67,38 @@ notifications beyond the bound are discarded without a response. Every stdout
 record remains one complete JSON line even when concurrent reads finish at the
 same time.
 
+## In process
+
+The same server ships as a Swift library product, `IMsgRPC`, for a host that wants these
+methods without running a child process. `IMsgRPCServer` answers the same methods with the same
+payloads and schedules requests the same way, and `RPCWriter(writeLine:)` hands the host each
+message as the exact line `imsg rpc` would print. `imsg rpc` itself is a thin wrapper over it.
+
+```swift
+import IMsgRPC
+
+let output = RPCWriter(writeLine: { line in deliver(line) })
+let server = IMsgRPCServer(databasePath: path, output: output)
+// One JSON-RPC request per element; the server drains and returns when the stream ends.
+try await server.run(lines: requests)
+```
+
+Each server instance has a one-shot lifecycle. A second or concurrent call to
+`run(lines:)` throws `RPCError`; create another instance to restart.
+Normal end-of-stream cancels subscriptions, drains accepted requests, and flushes
+output. Cancellation stops admission and cancels reads/control work and subscriptions;
+accepted mutations drain using the same delivery-safety rules as the CLI.
+
+Embedded hosts supply their own stream to `run(lines:)` and retain control of its
+input source. The CLI's blocking, process-lifetime stdin reader is package-only.
+The library defaults to `NoOpContactResolver`, so embedding does not request Contacts
+access. Hosts may explicitly pass a resolver from `IMsgCore`. Signing, entitlements,
+Full Disk Access, Contacts, and Automation permissions belong to the host process;
+linking this library does not transfer the CLI's permissions.
+
+The supported public surface is `IMsgRPCServer`, `RPCOutput`, `RPCWriter`, `RPCError`,
+and `IMsgVersion`. Handlers and CLI-sharing helpers remain implementation details.
+
 ## Lifecycle
 
 - The host process spawns one `imsg rpc` child.

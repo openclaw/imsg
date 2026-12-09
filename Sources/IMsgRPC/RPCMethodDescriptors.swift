@@ -223,7 +223,7 @@ let rpcMethodDescriptors: [RPCMethodDescriptor] = [
     bridge: .selector("icloudSync", requiresRegistry: false), macOSOnly: true),
 ]
 
-let kSupportedRPCMethods: [String] =
+package let kSupportedRPCMethods: [String] =
   rpcMethodDescriptors
   .filter(\.isCompiledForCurrentPlatform)
   .flatMap(\.names)
