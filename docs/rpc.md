@@ -963,6 +963,23 @@ Native Apple Messages polls are emitted by `messages.history` and `watch.subscri
 
 `account_id`, `account_login`, `last_addressed_handle`, and outgoing `destination_caller_id` are read-only routing diagnostics; the AppleScript send API does not expose a `from` selector.
 
+### Grouped multipart attachments
+
+Example: `{"chat_id":42,"parts":[{"text":"Two variants"},{"file":"/path/one.png"},{"file":"/path/two.png"}]}`
+
+Array order is message-part order, with contiguous zero-based part indices.
+Files are staged through the same secure attachment path as other sends. The
+helper builds one attributed message with every transfer GUID, then registers
+all transfers before dispatching that message once. `transferGuids` lists file
+transfers in their input order; `parts_count` includes both text and files.
+
+Validation, file preparation, message construction, or transfer registration
+failure prevents message dispatch and reports `not_started`. Staged files or
+registered transfer metadata may remain after a failure; registration is not
+transactional. An exception after dispatch is attempted reports `unknown` and
+must not trigger an automatic resend. Delivery of a queued message and all its
+media remains subject to Messages/iMessage; this is not an atomic delivery guarantee.
+
 ## Examples
 
 Request `chats.list`:

@@ -160,3 +160,19 @@ You cannot use `send` to *force* a specific outgoing number when several phone n
 | `react` | Automation → Messages + UI scripting | Only the six standard tapbacks are sendable. |
 | `read` (mark as read) | [Advanced IMCore](advanced-imcore.md) | SIP-disabled, dylib injection, increasingly limited on macOS 26. |
 | `typing` (typing indicator) | [Advanced IMCore](advanced-imcore.md) | Same as `read`. |
+
+## Grouped text and files
+
+With the [advanced bridge](advanced-imcore.md) running, `send-multipart` accepts
+1–20 text or local-file parts and queues one iMessage containing all of them:
+
+```bash
+imsg send-multipart --chat 'iMessage;+;chat0000' --parts '[{"text":"Two variants"},{"file":"/path/one.png"},{"file":"/path/two.png"}]'
+```
+
+Each object contains exactly one `text` or `file`; array order defines part
+order. Text parts may also carry formatting and mentions. Restart an older
+bridge before sending file parts. All files are prepared before the one message
+is dispatched; a preparation/registration failure sends no partial message.
+An uncertain error after dispatch must not be retried automatically. See the
+[RPC contract](rpc.md#grouped-multipart-attachments) for failure semantics.

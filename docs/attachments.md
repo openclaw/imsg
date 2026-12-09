@@ -108,3 +108,7 @@ applescript` does not support them.
 The CLI's contract is "read what's there, send what you give it." Anything beyond that — bulk archival, cloud upload, format conversion at rest — is left to callers, who know their retention and privacy requirements. Conversion is limited to opt-in receive-side variants and the native voice-message representation requested by `--audio`; originals are never rewritten.
 
 If you want a full archive workflow, pipe `--attachments --json` through your own scripts and copy the files out of `~/Library/Messages/Attachments/` yourself.
+
+To group several files and optional text in one iMessage, use
+[`send-multipart`](send.md#grouped-text-and-files) with ordered `file`/`text`
+parts. This requires the advanced bridge; ordinary `send` remains unchanged.
