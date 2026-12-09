@@ -1,8 +1,8 @@
 import Foundation
 import IMsgCore
 
-enum TrackedSendVerifier {
-  static func verify(
+package enum TrackedSendVerifier {
+  package static func verify(
     store: MessageStore, guid: String, chatTarget: String, afterRowID: Int64,
     timeout: TimeInterval = 8,
     now: () -> Date = Date.init,
@@ -29,7 +29,7 @@ enum TrackedSendVerifier {
     )
   }
 
-  static func failure(_ detail: String) -> DeliveryFailure {
+  package static func failure(_ detail: String) -> DeliveryFailure {
     DeliveryFailure(
       disposition: .mayHaveCompleted, transport: .bridgeV2,
       operation: BridgeAction.sendMessage.rawValue, detail: detail)

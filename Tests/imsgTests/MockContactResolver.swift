@@ -1,5 +1,7 @@
 import IMsgCore
 
+@testable import IMsgRPC
+
 final class MockContactResolver: ContactResolving, Sendable {
   let contactsUnavailable: Bool
   private let names: [String: String]

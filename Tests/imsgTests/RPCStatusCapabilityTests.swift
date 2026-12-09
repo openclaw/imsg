@@ -2,7 +2,7 @@ import Foundation
 import Testing
 
 @testable import IMsgCore
-@testable import imsg
+@testable import IMsgRPC
 
 @Test(arguments: ["deleteChatRecoverable", "deleteChat", "removeChat"])
 func rpcChatDeletionAcceptsEachSupportedRegistrySelector(selector: String) async throws {

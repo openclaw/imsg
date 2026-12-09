@@ -1,10 +1,10 @@
 import Foundation
 
-struct StickerSendTarget: Equatable {
-  let messageGUID: String
-  let partIndex: Int
+package struct StickerSendTarget: Equatable {
+  package let messageGUID: String
+  package let partIndex: Int
 
-  static func resolve(rawTarget: String?, explicitPart: Int?) throws -> StickerSendTarget? {
+  package static func resolve(rawTarget: String?, explicitPart: Int?) throws -> StickerSendTarget? {
     if let explicitPart, explicitPart < 0 {
       throw StickerSendValidationError.invalidPart(explicitPart)
     }
@@ -60,19 +60,19 @@ struct StickerSendTarget: Equatable {
 /// fraction of the bubble's width and height from the top-left corner, a scale
 /// multiplier, and a clockwise rotation in degrees. Each value left out keeps
 /// the default, a centered sticker at its natural size with no rotation.
-struct StickerPlacement: Equatable {
-  static let offsetRange: ClosedRange<Double> = -3...3
-  static let scaleRange: ClosedRange<Double> = 0.1...4
-  static let rotationRange: ClosedRange<Double> = -180...180
+package struct StickerPlacement: Equatable {
+  package static let offsetRange: ClosedRange<Double> = -3...3
+  package static let scaleRange: ClosedRange<Double> = 0.1...4
+  package static let rotationRange: ClosedRange<Double> = -180...180
 
-  let x: Double
-  let y: Double
-  let scale: Double
-  let rotation: Double
+  package let x: Double
+  package let y: Double
+  package let scale: Double
+  package let rotation: Double
 
   /// Returns nil when no value is given, so a sticker without placement sends
   /// exactly as before.
-  static func resolve(
+  package static func resolve(
     x: Double?, y: Double?, scale: Double?, rotation: Double?, hasTarget: Bool
   ) throws -> StickerPlacement? {
     guard x != nil || y != nil || scale != nil || rotation != nil else { return nil }
@@ -90,28 +90,28 @@ struct StickerPlacement: Equatable {
   }
 
   /// The helper takes rotation in radians, the unit Messages stores.
-  var bridgeParams: [String: Any] {
+  package var bridgeParams: [String: Any] {
     ["x": x, "y": y, "scale": scale, "rotation": rotation * .pi / 180]
   }
 }
 
-func bridgeSupportsStickerPlacement(_ status: [String: Any]) -> Bool {
+package func bridgeSupportsStickerPlacement(_ status: [String: Any]) -> Bool {
   let selectors = status["selectors"] as? [String: Any]
   return selectors?["stickerPlacement"] as? Bool == true
 }
 
-func isStickerIMessageService(_ service: String) -> Bool {
+package func isStickerIMessageService(_ service: String) -> Bool {
   let normalized = service.lowercased()
   return normalized == "imessage" || normalized == "imessagelite"
 }
 
-func stickerChatLookupTarget(_ target: String) -> String {
+package func stickerChatLookupTarget(_ target: String) -> String {
   let parts = target.split(separator: ";", omittingEmptySubsequences: false)
   guard parts.count == 3, parts[0] != "any", !parts[2].isEmpty else { return target }
   return String(parts[2])
 }
 
-func directStickerChatGUID(_ target: String) -> String? {
+package func directStickerChatGUID(_ target: String) -> String? {
   let trimmed = target.trimmingCharacters(in: .whitespacesAndNewlines)
   let parts = trimmed.split(separator: ";", omittingEmptySubsequences: false)
   guard parts.count == 3,
@@ -122,7 +122,7 @@ func directStickerChatGUID(_ target: String) -> String? {
   return trimmed
 }
 
-enum StickerSendValidationError: LocalizedError, CustomStringConvertible, Equatable {
+package enum StickerSendValidationError: LocalizedError, CustomStringConvertible, Equatable {
   case invalidPart(Int)
   case partWithoutTarget
   case malformedTarget(String)
@@ -133,9 +133,9 @@ enum StickerSendValidationError: LocalizedError, CustomStringConvertible, Equata
   case invalidPlacement(name: String, range: ClosedRange<Double>)
   case placementUnsupported
 
-  var errorDescription: String? { description }
+  package var errorDescription: String? { description }
 
-  var description: String {
+  package var description: String {
     switch self {
     case .invalidPart(let part):
       return "target part must be non-negative (received \(part))"
