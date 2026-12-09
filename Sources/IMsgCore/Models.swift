@@ -67,6 +67,11 @@ public struct ChatInfo: Sendable, Equatable {
 }
 
 public struct Message: Sendable, Equatable {
+  /// Raw transcript item kind, when the database provides it.
+  public var itemType: Int?
+  /// A group rename: nil means unavailable, `.removed` means an explicit NULL title.
+  public var groupTitle: GroupTitle?
+
   public enum MutationEvent: String, Sendable, Equatable {
     case edited
     case unsent

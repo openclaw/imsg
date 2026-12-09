@@ -192,3 +192,8 @@ fails while reading, or ends, database watching continues normally. RPC
 subscriptions never provision this path and remain gated on an active bridge
 with an existing readable regular event log. When the database stream ends or
 fails, `watch` cancels and awaits the bridge stream before exiting.
+
+Group naming/removal rows are emitted like other new transcript rows, with
+`item_type: 2` and a `group_title` string or explicit JSON `null` for removal.
+See [Group names](json.md#group-names); `chat_name` describes the current chat
+and can lag behind the event.

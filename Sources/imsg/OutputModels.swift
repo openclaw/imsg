@@ -148,6 +148,8 @@ struct MessagePayload: Codable {
   let unsentAt: String?
   let type: String?
   let dateRead: String?
+  let itemType: Int?
+  let groupTitle: Message.GroupTitle?
 
   init(
     message: Message,
@@ -156,6 +158,8 @@ struct MessagePayload: Codable {
     senderName: String? = nil,
     reactionSenderNames: [Int64: String] = [:]
   ) {
+    self.itemType = message.itemType
+    self.groupTitle = message.groupTitle
     self.id = message.rowID
     self.chatID = message.chatID
     self.guid = message.guid
@@ -238,6 +242,8 @@ struct MessagePayload: Codable {
     case unsentAt = "unsent_at"
     case type
     case dateRead = "date_read"
+    case itemType = "item_type"
+    case groupTitle = "group_title"
   }
 }
 

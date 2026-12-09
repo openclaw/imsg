@@ -455,7 +455,9 @@ extension MessageStore {
       isRead: isRead,
       editedAt: editedAt,
       unsentAt: unsentAt,
-      dateRead: dateRead
+      dateRead: dateRead,
+      itemType: try intValue(row, "item_type"),
+      groupTitle: try groupTitle(row)
     )
   }
 

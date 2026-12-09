@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preserve group naming and name-removal events in history, watch, and RPC with schema-aware `item_type` and `group_title` metadata (#372, thanks @logananderson).
+
 - Send balloons for a third-party iMessage app extension with `send-balloon` or `send.balloon`, and update one in place with `--session` and `--replace`. Apple's system extensions are refused (#415, thanks @srice08).
 
 - Query IDS before deciding whether a first-contact recipient supports iMessage, with bounded waits, exact destination matching, and cache-only compatibility for older systems (#416, thanks @thurstonsand).

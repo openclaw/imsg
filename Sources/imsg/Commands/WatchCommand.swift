@@ -142,7 +142,9 @@ enum WatchCommand {
         )
         return
       }
-      let content = message.poll.map { pollDisplayText(for: $0) } ?? message.text
+      let content =
+        groupRenameDisplayText(message)
+        ?? message.poll.map { pollDisplayText(for: $0) } ?? message.text
       let body =
         message.unsentAt != nil
         ? "[unsent]"
