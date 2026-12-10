@@ -234,11 +234,13 @@ static NSDictionary *handleLeaveChat(NSInteger requestId, NSDictionary *params) 
     IMChat *chat = resolveChatByGuid(chatGuid);
     if (!chat) return errorResponse(requestId, @"Chat not found");
     @try {
-        if ([chat respondsToSelector:@selector(leaveChat)]) {
-            [chat performSelector:@selector(leaveChat)];
-        } else {
-            return errorResponse(requestId, @"leaveChat not available");
+        SEL leave = groupLeaveSelector(chat.class);
+        if (!leave) return errorResponse(requestId, @"leaveChat not available");
+        if (([chat respondsToSelector:@selector(isGroupChat)] && ![chat isGroupChat])
+            || ([chat respondsToSelector:@selector(canLeaveChat)] && ![chat canLeaveChat])) {
+            return errorResponse(requestId, @"Messages does not allow leaving this conversation");
         }
+        ((void (*)(id, SEL))objc_msgSend)(chat, leave);
     } @catch (NSException *ex) { return errorResponse(requestId, ex.reason ?: @"failed"); }
     return successResponse(requestId, @{@"chatGuid": chatGuid, @"left": @YES});
 }

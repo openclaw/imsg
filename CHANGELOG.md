@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Leave group chats on macOS 26 and later, where `IMChat` answers `leave` instead of `leaveChat`; `chat-leave` / `group.leave` now refuse a 1:1 chat or a chat Messages will not let you leave, and `status` reports `leaveChat` from either selector. Set the Name & Photo avatar on macOS 26 through `IMNicknameAvatarImage`'s `contentIsSensitive:` initializer when the `sensitivityAnalysis:` one is absent.
+
 ## 0.22.0 - 2026-12-09
 
 **Highlights:** Send grouped multipart messages and third-party app balloons, schedule Send Later, inspect edit history, and embed the RPC server in Swift hosts.

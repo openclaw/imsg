@@ -445,7 +445,12 @@ func injectedHelperUsesGuardedNamePhotoSelectorFamilies() throws {
   #expect(setBody.contains("@selector(initWithImageName:imageFilePath:sensitivityAnalysis:)"))
   #expect(setBody.contains("@selector(initWithFirstName:lastName:avatar:pronouns:)"))
   // Receivers' BlastDoor rejects a record whose values Messages never writes.
-  #expect(setBody.contains(#"@"NickNameImage", photoPath, nil"#))
+  #expect(
+    setBody.contains(
+      #"initWithImageName:@"NickNameImage" imageFilePath:photoPath sensitivityAnalysis:nil"#))
+  #expect(
+    setBody.contains(
+      #"initWithImageName:@"NickNameImage" imageFilePath:photoPath contentIsSensitive:NO"#))
   #expect(!setBody.contains("NSUUID"))
   #expect(setBody.contains(#"&& [params[@"lastName"] length] > 0"#))
   #expect(setBody.contains("@selector(setNewPersonalNickname:), nickname"))
