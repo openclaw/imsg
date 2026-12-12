@@ -118,6 +118,9 @@ static NSDictionary *handleCheckIMessageAvailability(NSInteger requestId, NSDict
 - (void)sendMessage:(id)message;
 - (void)_sendMessage:(id)message adjustingSender:(BOOL)adjust shouldQueue:(BOOL)queue;
 - (void)leaveChat;
+- (void)leave;
+- (BOOL)canLeaveChat;
+- (BOOL)isGroupChat;
 - (void)_setDisplayName:(NSString *)name;
 - (BOOL)hasUnreadMessages;
 - (NSArray *)chatItems;
@@ -266,6 +269,9 @@ static NSAttributedString *annotateBodyForRichLink(NSAttributedString *body,
 - (instancetype)initWithImageName:(NSString *)imageName
                     imageFilePath:(NSString *)imageFilePath
               sensitivityAnalysis:(id)sensitivityAnalysis;
+- (instancetype)initWithImageName:(NSString *)imageName
+                    imageFilePath:(NSString *)imageFilePath
+               contentIsSensitive:(BOOL)contentIsSensitive;
 @end
 
 @interface IMMeCardSharingStateController : NSObject
@@ -291,3 +297,9 @@ static NSAttributedString *annotateBodyForRichLink(NSAttributedString *body,
                             completionBlock:(void (^)(NSDictionary *response))completion;
 @end
 
+
+static SEL groupLeaveSelector(Class chatClass) {
+    if ([chatClass instancesRespondToSelector:@selector(leaveChat)]) return @selector(leaveChat);
+    if ([chatClass instancesRespondToSelector:@selector(leave)]) return @selector(leave);
+    return NULL;
+}

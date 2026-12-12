@@ -359,7 +359,7 @@ static NSDictionary* handleStatus(NSInteger requestId, NSDictionary *params) {
             [chatClass instancesRespondToSelector:@selector(sendGroupPhotoUpdate:)]),
         @"addParticipant": @(addParticipant),
         @"removeParticipant": @(removeParticipant),
-        @"leaveChat": @([chatClass instancesRespondToSelector:@selector(leaveChat)]),
+        @"leaveChat": @(groupLeaveSelector(chatClass) != NULL),
         @"checkIMessageAvailability": @(handleCheck),
         @"icloudSyncStatus": icloudSelectors[@"status"],
         @"icloudSync": icloudSelectors[@"sync"],

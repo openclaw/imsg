@@ -28,15 +28,17 @@ recipients still use the existing buddy-send behavior.
 
 If that GUID is absent from Messages.app's live chats, `imsg` recovers from
 the pre-dispatch `-1728` lookup error by resolving the participant on the
-chat's original account. This requires a direct-chat GUID, exactly one matching
-database participant, and a known account with the same service. It also works
+chat's original account. This requires a direct-chat GUID and exactly one matching
+database participant. When the old chat has no stored account, recovery uses the
+service's account only if exactly one exists; missing or ambiguous accounts stop
+the send before dispatch, including automatic SMS fallback. It also works
 for direct conversations selected with `--chat-id`, `--chat-guid`, or
 `--chat-identifier`. Groups and unverified targets never use this recovery.
 Errors during `send` still have an uncertain outcome and are never retried.
 This account-scoped recovery does not change service and is independent of
 `--no-sms-fallback`.
 
-When this recovery actually occurs, receipt verification also checks compatible direct-chat rows for that same participant and account. It still requires the effective message service and matching text or uniquely staged attachment path. Conflicting receipts remain uncertain. `send-attachment` uses the same verified participant recovery when it falls back to AppleScript.
+When this recovery actually occurs, the script reports the account it used. Receipt verification checks compatible direct-chat rows for that same participant and account, including when the original row had no account. It still requires the effective message service and matching text or uniquely staged attachment path. Conflicting receipts remain uncertain. `send-attachment` uses the same verified participant recovery when it falls back to AppleScript.
 
 ## Group sends
 

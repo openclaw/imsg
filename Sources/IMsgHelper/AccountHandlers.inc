@@ -85,12 +85,18 @@ static BOOL protocolDeclaresInstanceMethod(NSString *protocolName, SEL selector)
         || protocol_getMethodDescription(protocol, selector, NO, YES).name != NULL;
 }
 
+static SEL personalAvatarInitializer(Class avatarClass) {
+    SEL current = @selector(initWithImageName:imageFilePath:sensitivityAnalysis:);
+    if ([avatarClass instancesRespondToSelector:current]) return current;
+    SEL tahoe = @selector(initWithImageName:imageFilePath:contentIsSensitive:);
+    return [avatarClass instancesRespondToSelector:tahoe] ? tahoe : NULL;
+}
+
 static BOOL personalNicknameSetAvailable(void) {
     Class daemonClass = NSClassFromString(@"IMDaemonController");
     return [NSClassFromString(@"IMNickname")
                instancesRespondToSelector:@selector(initWithFirstName:lastName:avatar:pronouns:)]
-        && [NSClassFromString(@"IMNicknameAvatarImage")
-               instancesRespondToSelector:@selector(initWithImageName:imageFilePath:sensitivityAnalysis:)]
+        && personalAvatarInitializer(NSClassFromString(@"IMNicknameAvatarImage")) != NULL
         && [NSClassFromString(@"IMMeCardSharingStateController")
                instancesRespondToSelector:@selector(setSharingEnabled:)]
         && daemonClass && [(id)daemonClass respondsToSelector:@selector(sharedController)]
@@ -419,10 +425,13 @@ static NSDictionary *handleSetPersonalNickname(NSInteger requestId, NSDictionary
 
         id avatar = nil;
         if (photoPath.length > 0) {
-            avatar = ((id (*)(id, SEL, id, id, id))objc_msgSend)(
-                [NSClassFromString(@"IMNicknameAvatarImage") alloc],
-                @selector(initWithImageName:imageFilePath:sensitivityAnalysis:),
-                @"NickNameImage", photoPath, nil);
+            Class avatarClass = NSClassFromString(@"IMNicknameAvatarImage");
+            IMNicknameAvatarImage *image = [avatarClass alloc];
+            if (personalAvatarInitializer(avatarClass) == @selector(initWithImageName:imageFilePath:sensitivityAnalysis:)) {
+                avatar = [image initWithImageName:@"NickNameImage" imageFilePath:photoPath sensitivityAnalysis:nil];
+            } else {
+                avatar = [image initWithImageName:@"NickNameImage" imageFilePath:photoPath contentIsSensitive:NO];
+            }
             if (!avatar) return errorResponse(requestId, @"Could not build the avatar");
         }
         id nickname = ((id (*)(id, SEL, id, id, id, id))objc_msgSend)(
