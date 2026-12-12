@@ -52,7 +52,7 @@ public struct MessageSendOptions: Sendable {
 
 public struct MessageSender {
   private let normalizer: PhoneNumberNormalizer
-  private let runner: (String, [String]) throws -> Bool
+  private let runner: (String, [String]) throws -> AppleScriptDeliveryRoute
   private let attachmentsSubdirectoryProvider: () -> URL
 
   public init() {
@@ -65,12 +65,12 @@ public struct MessageSender {
     self.normalizer = PhoneNumberNormalizer()
     self.runner = { source, arguments in
       try runner(source, arguments)
-      return false
+      return .completed
     }
     self.attachmentsSubdirectoryProvider = MessageSender.defaultAttachmentsSubdirectory
   }
 
-  init(routeRunner: @escaping (String, [String]) throws -> Bool) {
+  init(routeRunner: @escaping (String, [String]) throws -> AppleScriptDeliveryRoute) {
     self.normalizer = PhoneNumberNormalizer()
     self.runner = routeRunner
     self.attachmentsSubdirectoryProvider = MessageSender.defaultAttachmentsSubdirectory
@@ -83,7 +83,7 @@ public struct MessageSender {
     self.normalizer = PhoneNumberNormalizer()
     self.runner = { source, arguments in
       try runner(source, arguments)
-      return false
+      return .completed
     }
     self.attachmentsSubdirectoryProvider = attachmentsSubdirectoryProvider
   }
@@ -135,12 +135,6 @@ public struct MessageSender {
         smsFallbackEligible: smsFallbackEligible
       )
     #endif
-  }
-
-  private func recipientIsPhoneNumber(_ recipient: String) -> Bool {
-    let trimmed = recipient.trimmingCharacters(in: .whitespacesAndNewlines)
-    if trimmed.isEmpty || trimmed.contains("@") { return false }
-    return trimmed.contains(where: \.isNumber)
   }
 
   public static func stageAttachmentForMessagesApp(at path: String) throws -> String {
@@ -216,13 +210,21 @@ public struct MessageSender {
     do {
       let recovered = try runner(script, arguments(forService: resolved.service))
       var sent = resolved
-      if recovered, let directTarget {
+      if case .recovered(let accountID) = recovered, let directTarget {
+        guard directTarget.accountID.isEmpty || directTarget.accountID == accountID else {
+          throw DeliveryFailure(
+            disposition: .mayHaveCompleted, transport: .appleScript, operation: "send",
+            detail: "Messages recovered the conversation on an unexpected account.")
+        }
         sent.usedDirectParticipantRecovery = true
         sent.service = directTarget.service
+        sent.directParticipantTarget = directTarget.resolvingAccount(accountID)
       }
       return sent
     } catch let failure as DeliveryFailure {
-      guard smsFallbackEligible, failure.retrySafe else { throw failure }
+      guard smsFallbackEligible, failure.retrySafe, directTarget?.accountID.isEmpty != true else {
+        throw failure
+      }
       _ = try runner(script, arguments(forService: .sms, forceBuddy: true))
       var fallback = resolved
       fallback.service = .sms
@@ -238,6 +240,7 @@ public struct MessageSender {
       on run argv
           set dispatchPhase to "pre_dispatch"
           set deliveryRoute to "completed"
+          set resolvedAccountID to "0"
           try
           set theRecipient to item 1 of argv
           set theMessage to item 2 of argv
@@ -256,15 +259,30 @@ public struct MessageSender {
                   try
                       set targetChat to get chat id chatId
                   on error lookupMessage number lookupNumber
-                      if lookupNumber is not -1728 or directAccountID is "" then
+                      if lookupNumber is not -1728 or directRecipient is "" then
                           error number lookupNumber
                       end if
-                      set targetAccount to get account id directAccountID
+                      if directAccountID is "" then
+                          -- Old chats can lack account_id: use the service's account only
+                          -- when exactly one exists, rather than choosing arbitrarily. A
+                          -- refusal must not choose another account through SMS fallback.
+                          if directService is "imessage" then
+                              set candidateAccounts to (every account whose service type is iMessage)
+                          else
+                              set candidateAccounts to (every account whose service type is SMS)
+                          end if
+                          if (count of candidateAccounts) is not 1 then error number -1728
+                          set targetAccount to item 1 of candidateAccounts
+                      else
+                          set targetAccount to get account id directAccountID
+                      end if
                       if directService is "imessage" then
                           if (service type of targetAccount) is not iMessage then error number -1728
                       else
                           if (service type of targetAccount) is not SMS then error number -1728
                       end if
+                      set resolvedAccountID to (id of targetAccount) as text
+                      if resolvedAccountID is "" then error number -1728
                       set targetChat to get buddy directRecipient of targetAccount
                       set deliveryRoute to "recovered"
                   end try
@@ -296,7 +314,7 @@ public struct MessageSender {
                   end if
               end if
           end tell
-          return "IMSG_RESULT" & tab & "ok" & tab & deliveryRoute & tab & "0"
+          return "IMSG_RESULT" & tab & "ok" & tab & deliveryRoute & tab & resolvedAccountID
           on error errorMessage number errorNumber
           if dispatchPhase is "pre_dispatch" then
               return "IMSG_RESULT" & tab & "failure" & tab & "not_started" & tab & (my asciiNumber(errorNumber))
@@ -331,19 +349,9 @@ public struct MessageSender {
     return identifier
   }
 
-  private func looksLikeHandle(_ value: String) -> Bool {
-    let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-    if trimmed.isEmpty { return false }
-    let lower = trimmed.lowercased()
-    if lower.hasPrefix("imessage:") || lower.hasPrefix("sms:") || lower.hasPrefix("auto:") {
-      return true
-    }
-    if trimmed.contains("@") { return true }
-    let allowed = CharacterSet(charactersIn: "+0123456789 ()-")
-    return trimmed.rangeOfCharacter(from: allowed.inverted) == nil
-  }
-
-  private static func runAppleScript(source: String, arguments: [String]) throws -> Bool {
+  private static func runAppleScript(source: String, arguments: [String]) throws
+    -> AppleScriptDeliveryRoute
+  {
     #if os(macOS)
       return try AppleScriptSendTransport.run(source: source, arguments: arguments)
     #else
@@ -354,4 +362,24 @@ public struct MessageSender {
     #endif
   }
 
+}
+
+extension MessageSender {
+  fileprivate func recipientIsPhoneNumber(_ recipient: String) -> Bool {
+    let trimmed = recipient.trimmingCharacters(in: .whitespacesAndNewlines)
+    if trimmed.isEmpty || trimmed.contains("@") { return false }
+    return trimmed.contains(where: \.isNumber)
+  }
+
+  fileprivate func looksLikeHandle(_ value: String) -> Bool {
+    let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+    if trimmed.isEmpty { return false }
+    let lower = trimmed.lowercased()
+    if lower.hasPrefix("imessage:") || lower.hasPrefix("sms:") || lower.hasPrefix("auto:") {
+      return true
+    }
+    if trimmed.contains("@") { return true }
+    let allowed = CharacterSet(charactersIn: "+0123456789 ()-")
+    return trimmed.rangeOfCharacter(from: allowed.inverted) == nil
+  }
 }

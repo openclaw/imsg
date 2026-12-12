@@ -4,6 +4,7 @@
 
 static NSString *fixtureHome;
 static BOOL settersAvailable = YES;
+static NSString *avatarClassName = @"SetAvatar";
 static BOOL daemonAvailable = YES;
 static BOOL daemonThrows;
 static NSUInteger setCalls;
@@ -25,7 +26,7 @@ static struct passwd *fixturePassword(uid_t uid) {
 
 static Class fixtureClass(NSString *name) {
     NSDictionary *classes = @{
-        @"IMNickname": @"SetNickname", @"IMNicknameAvatarImage": @"SetAvatar",
+        @"IMNickname": @"SetNickname", @"IMNicknameAvatarImage": avatarClassName,
         @"IMNicknameController": @"SetController", @"IMDaemonController": @"SetDaemon",
         @"IMMeCardSharingStateController": @"SetSharing"
     };
@@ -72,6 +73,17 @@ static Protocol *fixtureProtocol(NSString *name) {
 @implementation SetAvatar
 - (id)initWithImageName:(NSString *)name imageFilePath:(NSString *)path
      sensitivityAnalysis:(id)analysis {
+    if ((self = [super init])) { self.imageName = name; self.imageFilePath = path; }
+    return self;
+}
+@end
+
+@interface TahoeAvatar : NSObject
+@property NSString *imageName;
+@property NSString *imageFilePath;
+@end
+@implementation TahoeAvatar
+- (id)initWithImageName:(NSString *)name imageFilePath:(NSString *)path contentIsSensitive:(BOOL)sensitive {
     if ((self = [super init])) { self.imageName = name; self.imageFilePath = path; }
     return self;
 }
@@ -170,6 +182,17 @@ int main(void) {
         check(sharingCalls == previousSharingCalls + 1, @"Explicit sharing setting is applied once");
         check(result[@"has_photo"] && CFGetTypeID((__bridge CFTypeRef)result[@"has_photo"]) == CFBooleanGetTypeID(),
               @"Photo presence is a JSON boolean");
+
+        avatarClassName = @"TahoeAvatar";
+        check(personalNicknameSetAvailable(), @"Tahoe avatar constructor enables the setter");
+        result = handleSetPersonalNickname(1, @{@"firstName": @"Grace", @"photoPath": photo});
+        TahoeAvatar *tahoe = [(SetNickname *)personalNickname avatar];
+        check([result[@"stored"] boolValue] && [tahoe isKindOfClass:TahoeAvatar.class]
+              && [tahoe.imageName isEqual:@"NickNameImage"] && [tahoe.imageFilePath isEqual:photo],
+              @"Tahoe stores the supplied avatar using its native initializer");
+        avatarClassName = @"NSObject";
+        check(!personalNicknameSetAvailable(), @"An unknown avatar API is not advertised");
+        checkRefused(@{@"firstName": @"Grace", @"photoPath": photo});
 
         [[NSFileManager defaultManager] removeItemAtPath:fixtureHome error:nil];
         printf("Bridge Name & Photo setter tests: %lu failure(s)\n", (unsigned long)failures);

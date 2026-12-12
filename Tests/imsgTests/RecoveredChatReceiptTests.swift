@@ -14,11 +14,33 @@ import Testing
 func recoveredDirectChatReceiptStaysBoundToParticipantAndAccount(attachment: Bool, kind: String)
   throws
 {
+  let receipt = try recoveredReceipt(attachment: attachment, kind: kind, accountless: false)
+  #expect(receipt?.rowID == (kind == "correct" ? 99 : nil))
+  if kind == "correct" { #expect(receipt?.chatID == 2) }
+}
+
+// Recovery supplies the actual account even when the original chat had none.
+@Test(
+  arguments: [false, true],
+  [
+    "correct", "wrong-account", "wrong-participant", "group", "wrong-service", "ambiguous",
+    "not-recovered", "unresolved-account",
+  ])
+func accountlessRecoveredReceiptStaysBoundToParticipant(attachment: Bool, kind: String) throws {
+  let receipt = try recoveredReceipt(attachment: attachment, kind: kind, accountless: true)
+  #expect(receipt?.rowID == (kind == "correct" ? 99 : nil))
+  if kind == "correct" { #expect(receipt?.chatID == 2) }
+}
+
+private func recoveredReceipt(attachment: Bool, kind: String, accountless: Bool) throws
+  -> Message?
+{
   let store = try CommandTestDatabase.makeStoreForRPCDirectChat()
   let now = Date()
   let path = "/synthetic/imsg/unique-attempt/photo.png"
   try store.withConnection { db in
     try db.run("ALTER TABLE message ADD COLUMN guid TEXT")
+    if accountless { try db.run("UPDATE chat SET account_id = NULL WHERE ROWID = 1") }
     try db.run("DELETE FROM chat_handle_join WHERE chat_id = 1 AND handle_id = 2")
     try db.run(
       "INSERT INTO chat(ROWID, chat_identifier, guid, service_name, account_id) VALUES (2, '+123', ?, 'iMessage', ?)",
@@ -38,6 +60,9 @@ func recoveredDirectChatReceiptStaysBoundToParticipantAndAccount(attachment: Boo
     try db.run("INSERT INTO attachment(ROWID, filename) VALUES (99, ?)", path)
     try db.run("INSERT INTO message_attachment_join(message_id, attachment_id) VALUES (99, 99)")
     if kind == "ambiguous" {
+      if accountless {
+        try db.run("UPDATE chat SET account_id = 'iMessage;+;me@icloud.com' WHERE ROWID = 1")
+      }
       try db.run(
         "INSERT INTO message(ROWID, handle_id, text, guid, date, is_from_me, service) VALUES (100, 1, ?, 'receipt-100', ?, 1, 'iMessage')",
         attachment ? "" : "nonce", CommandTestDatabase.appleEpoch(now))
@@ -52,8 +77,11 @@ func recoveredDirectChatReceiptStaysBoundToParticipantAndAccount(attachment: Boo
     recipient: "", text: attachment ? "" : "nonce", attachmentPath: attachment ? path : "",
     service: .imessage, chatGUID: chat.guid, directParticipantTarget: target)
   options.usedDirectParticipantRecovery = kind != "not-recovered"
-  let receipt = try SentMessageVerifier.resolveSentMessageCandidate(
+  #expect(
+    target.accountID == (accountless && kind != "ambiguous" ? "" : "iMessage;+;me@icloud.com"))
+  if accountless, options.usedDirectParticipantRecovery, kind != "unresolved-account" {
+    options.directParticipantTarget = target.resolvingAccount("iMessage;+;me@icloud.com")
+  }
+  return try SentMessageVerifier.resolveSentMessageCandidate(
     store: store, options: options, chatID: 1, since: now.addingTimeInterval(-2))
-  #expect(receipt?.rowID == (kind == "correct" ? 99 : nil))
-  if kind == "correct" { #expect(receipt?.chatID == 2) }
 }

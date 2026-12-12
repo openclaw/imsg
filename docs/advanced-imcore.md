@@ -206,6 +206,10 @@ When the bridge isn't loaded, `status` prints the reason rather than attempting 
 
 ## Messages Name & Photo
 
+The avatar setter supports the native initializer on both macOS 26 and 27.
+Unknown initializer families remain unavailable; the helper never changes your
+profile automatically.
+
 ```bash
 imsg name-photo status --chat 'iMessage;-;+15551234567'
 imsg name-photo share --chat 'iMessage;-;+15551234567'

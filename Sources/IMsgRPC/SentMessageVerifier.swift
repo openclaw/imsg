@@ -90,6 +90,8 @@ package enum SentMessageVerifier {
     guard let verificationChatID else { return nil }
     var chatIDs = [verificationChatID]
     if options.usedDirectParticipantRecovery, let target = options.directParticipantTarget {
+      guard !target.accountID.isEmpty else { return nil }
+      chatIDs = []
       let prefix = target.service == .sms ? "SMS" : "iMessage"
       for guid in [target.chatGUID, "\(prefix);-;\(target.recipient)", "any;-;\(target.recipient)"]
       {

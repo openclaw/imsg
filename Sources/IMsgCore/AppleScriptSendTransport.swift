@@ -5,7 +5,7 @@ enum AppleScriptSendTransport {
   /// the child is always bounded.
   static let timeout: TimeInterval = IMsgBridgeProtocol.defaultSendResponseTimeout
 
-  static func run(source: String, arguments: [String]) throws -> Bool {
+  static func run(source: String, arguments: [String]) throws -> AppleScriptDeliveryRoute {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
     process.arguments = ["-l", "AppleScript", "-"] + arguments
@@ -77,9 +77,9 @@ enum AppleScriptSendTransport {
     let output = (try? String(contentsOf: stdoutURL, encoding: .utf8)) ?? ""
     switch interpret(output) {
     case .success:
-      return false
-    case .recovered:
-      return true
+      return .completed
+    case .recovered(let accountID):
+      return .recovered(accountID: accountID)
     case .failure(let disposition, let detail):
       throw failure(disposition, detail)
     }
@@ -96,7 +96,14 @@ enum AppleScriptSendTransport {
       )
     }
     if fields[1] == "ok", fields[2] == "completed" { return .success }
-    if fields[1] == "ok", fields[2] == "recovered" { return .recovered }
+    if fields[1] == "ok", fields[2] == "recovered" {
+      guard !fields[3].isEmpty, fields[3] != "0",
+        !fields[3].unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
+      else {
+        return .failure(.mayHaveCompleted, "osascript omitted the recovered account identity.")
+      }
+      return .recovered(fields[3])
+    }
     let detail = "Messages automation failed with AppleScript error \(fields[3])."
     switch fields[2] {
     case DeliveryDisposition.notStarted.rawValue:
@@ -123,6 +130,11 @@ enum AppleScriptSendTransport {
 
 enum AppleScriptTransportResult: Equatable {
   case success
-  case recovered
+  case recovered(String)
   case failure(DeliveryDisposition, String)
+}
+
+enum AppleScriptDeliveryRoute: Equatable {
+  case completed
+  case recovered(accountID: String)
 }
