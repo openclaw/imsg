@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Shrink Linux release downloads by stripping debug data from the archived executable. Local builds retain their debug information.
 - Recover deleted direct chats without a stored account only through the service's sole account, retain that account for receipt verification, and refuse ambiguous recovery before SMS fallback. Fixes #426; thanks @jacketlabs (#427).
 - Support current group-leave selectors and the macOS 26 Name & Photo avatar initializer, while refusing non-leavable chats and unknown avatar APIs. Thanks @niXta1 (#429).
 - Refresh the docs and CI runtime to Node 26.14.0 and the pinned setup-node action to 7.2.0.

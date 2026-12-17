@@ -28,6 +28,10 @@ swift build "${BUILD_ARGS[@]}"
 BUILD_DIR=$(swift build "${BUILD_ARGS[@]}" --show-bin-path)
 
 cp "${BUILD_DIR}/${APP_NAME}" "${DIST_DIR}/${APP_NAME}"
+if [[ "$BUILD_MODE" == "release" ]]; then
+  # Keep SwiftPM's original binary intact for local debugging and symbolication.
+  strip --strip-debug "${DIST_DIR}/${APP_NAME}"
+fi
 for bundle in "${BUILD_DIR}"/*.bundle "${BUILD_DIR}"/*.resources; do
   if [[ -e "$bundle" ]]; then
     cp -R "$bundle" "$DIST_DIR/"
