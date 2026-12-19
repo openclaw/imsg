@@ -33,6 +33,22 @@
 - The tool needs read-only access to `~/Library/Messages/chat.db`; ensure the terminal has Full Disk Access before running tests that touch the DB.
 - Sending requires Automation permission for Messages.app and SMS relay configured in macOS/iOS; document any manual steps needed for reviewers.
 
+## Source comments
+
+Write first-party source without explanatory comments. Use clear names and control
+flow. Cover important invariants with tests.
+
+When removing source comments, preserve legal notices, shebangs, required type
+tags, and compiler or tooling directives. Keep the portions of comments required
+by a verified external consumer, including Swift documentation comments (`///`
+or `/** … */`) used in published API documentation. Preserve documentation
+files, runtime strings, docstrings and fixtures. Leave generated and vendored
+code intact. Remove trailing whitespace and redundant blank lines left by
+deleted comments.
+
+Keep the Swift tools declaration on the first line of the manifest. CI checks
+the declared minimum with `swift package tools-version`. [Package manifest](Package.swift)
+
 ## Shared Maintainer Skills
 
 Before Crabbox work, read [shared skill installation](.agents/skills/AGENTS.md).
