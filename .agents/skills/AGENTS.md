@@ -17,6 +17,7 @@ the operator. If the skill is missing, report that prerequisite.
 
 Repository test, platform, live-access, and approval rules still apply. Installing
 a skill grants no credentials or authority to run remote or live operations.
+Follow the [source comment rules](../../AGENTS.md#source-comments) for repository-owned tooling.
 Keep shared workflow changes in the catalog, rather than copying them here.
 
 Installation guidance follows [agent-skills#416](https://github.com/openclaw/agent-skills/pull/416).
