@@ -313,8 +313,7 @@ public final class IMsgEventTailer: @unchecked Sendable {
       while true {
         let count = read(registration.fd, &bytes, bytes.count)
         if count > 0 {
-          pending.append(bytes, count: count)
-          processPending()
+          process(bytes.prefix(count))
           if stopped { return }
           continue
         }
@@ -324,10 +323,14 @@ public final class IMsgEventTailer: @unchecked Sendable {
       }
     }
 
-    private func processPending() {
-      while let newline = pending.firstIndex(of: 0x0A) {
-        let line = pending[..<newline]
-        pending.removeSubrange(...newline)
+    private func process(_ chunk: ArraySlice<UInt8>) {
+      // The unfinished line has no newline. Search only the new bytes.
+      var bytes = chunk
+      while let newline = bytes.firstIndex(of: 0x0A) {
+        pending.append(contentsOf: bytes[..<newline])
+        bytes = bytes[(newline + 1)...]
+        let line = pending
+        pending = Data()
         guard !line.isEmpty,
           let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any]
         else { continue }
@@ -351,6 +354,7 @@ public final class IMsgEventTailer: @unchecked Sendable {
           return
         }
       }
+      pending.append(contentsOf: bytes)
     }
   #endif
 }
