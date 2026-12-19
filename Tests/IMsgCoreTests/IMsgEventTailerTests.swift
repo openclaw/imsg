@@ -10,6 +10,28 @@ import Testing
 @Suite("IMsgEventTailer")
 struct IMsgEventTailerTests {
   @Test(.timeLimit(.minutes(1)))
+  func replayKeepsSplitUTF8AndFollowingRecordsInOrder() async throws {
+    try await withEventFile { path in
+      let prefix = #"{"event":"large","data":{"value":""#
+      // Split the four-byte character across reads, then end this line in a third read.
+      let value =
+        String(repeating: "x", count: 8191 - prefix.utf8.count) + "🚲"
+        + String(repeating: "y", count: 8192)
+      let contents = prefix + value + "\"}}\n\nbad json\n" + eventLine("next") + eventLine("last")
+      try Data(contents.utf8).write(to: URL(fileURLWithPath: path))
+
+      let tailer = IMsgEventTailer(path: path, replayExisting: true)
+      defer { tailer.stop() }
+      var iterator = tailer.events().makeAsyncIterator()
+      let first = try #require(try await iterator.next())
+      #expect(first.name == "large")
+      #expect(first.decodedPayload()["value"] as? String == value)
+      #expect(try await iterator.next()?.name == "next")
+      #expect(try await iterator.next()?.name == "last")
+    }
+  }
+
+  @Test(.timeLimit(.minutes(1)))
   func initialEOFSkipsExistingAndAppendOrderIsStable() async throws {
     try await withEventFile(existing: ["old"]) { path in
       let started = CallbackProbe()
