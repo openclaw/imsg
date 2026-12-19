@@ -39,10 +39,12 @@ Write first-party source without explanatory comments. Use clear names and contr
 flow. Cover important invariants with tests.
 
 When removing source comments, preserve legal notices, shebangs, required type
-tags, compiler and tooling directives, and comments with a verified external
-consumer. Preserve runtime strings, docstrings and fixtures. Leave generated and
-vendored code intact. Remove trailing whitespace and redundant blank lines left by
-the removed comments.
+tags, and compiler or tooling directives. Keep the portions of comments required
+by a verified external consumer, including Swift documentation comments (`///`
+or `/** … */`) used in published API documentation. Preserve documentation
+files, runtime strings, docstrings and fixtures. Leave generated and vendored
+code intact. Remove trailing whitespace and redundant blank lines left by
+deleted comments.
 
 Keep the Swift tools declaration on the first line of the manifest. CI checks
 the declared minimum with `swift package tools-version`. [Package manifest](Package.swift)
