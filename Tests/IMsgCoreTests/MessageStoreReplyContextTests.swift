@@ -4,11 +4,6 @@ import Testing
 
 @testable import IMsgCore
 
-/// Schema helper for reply-parent enrichment tests. Mirrors the
-/// reaction-test fixture but includes the optional `thread_originator_guid`
-/// / `thread_originator_part`
-/// column so we can exercise both the Threader-reply path and the
-/// non-reaction `associated_message_guid` path.
 private enum ReplyContextTestDatabase {
   static func appleEpoch(_ date: Date) -> Int64 {
     let seconds = date.timeIntervalSince1970 - MessageStore.appleEpochOffset
