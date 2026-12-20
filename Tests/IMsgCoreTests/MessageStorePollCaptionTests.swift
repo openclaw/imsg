@@ -104,7 +104,6 @@ private func backfilledPollQuestion(
   )
   try db.run("INSERT INTO handle(ROWID, id) VALUES (1, '+15550001000')")
 
-  // Native created poll: empty title, so the question must come from a caption.
   let definition: [String: Any] = [
     "title": "",
     "orderedPollOptions": [
@@ -162,8 +161,6 @@ private func backfilledPollQuestion(
 
 @Test
 func messageStorePollBackfillsQuestionFromCleanCaption() throws {
-  // A plain caption (associated_message_type 0, no thread originator) is the
-  // native poll question and must backfill the empty created-poll title.
   let question = try backfilledPollQuestion(
     replyText: "What is for dinner?",
     replyAssociatedType: 0,
@@ -195,9 +192,6 @@ func messageStorePollBackfillsQuestionFromNullAssociationType() throws {
 
 @Test
 func messageStorePollBackfillIgnoresThreadedReply() throws {
-  // A threaded inline reply to the poll (type 100, thread originator set) is NOT
-  // the question; with no clean caption the question must stay empty rather than
-  // adopt the reply text.
   let question = try backfilledPollQuestion(
     replyText: "just a reply, not the question",
     replyAssociatedType: 100,
