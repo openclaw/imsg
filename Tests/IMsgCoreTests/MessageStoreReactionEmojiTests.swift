@@ -66,10 +66,8 @@ private enum EmojiColumnDatabase {
 func customReactionPrefersAssociatedMessageEmojiColumn(bulk: Bool) throws {
   let now = Date()
   let db = try EmojiColumnDatabase.make(withEmojiColumn: true, now: now)
-  // Empty text: the summary parser has nothing to read.
   try EmojiColumnDatabase.addReaction(
     db, rowID: 2, text: "", isFromMe: 0, emoji: "🎉", date: now.addingTimeInterval(-500))
-  // Localized text without the English "Reacted" prefix, with a different emoji in the text.
   try EmojiColumnDatabase.addReaction(
     db, rowID: 3, text: "\"Hello world\"에 🙂 반응함", isFromMe: 1, emoji: "🔥",
     date: now.addingTimeInterval(-400))
