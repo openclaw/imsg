@@ -4,11 +4,6 @@ import Testing
 
 @testable import IMsgCore
 
-/// Schema helper for reply-parent enrichment tests. Mirrors the
-/// reaction-test fixture but includes the optional `thread_originator_guid`
-/// / `thread_originator_part`
-/// column so we can exercise both the Threader-reply path and the
-/// non-reaction `associated_message_guid` path.
 private enum ReplyContextTestDatabase {
   static func appleEpoch(_ date: Date) -> Int64 {
     let seconds = date.timeIntervalSince1970 - MessageStore.appleEpochOffset
@@ -133,7 +128,6 @@ func messagesAfterEnrichesAssociatedReplyParent() throws {
     guid: "parent-guid",
     date: now.addingTimeInterval(-60)
   )
-  // Sticker / non-reaction association — associated_message_type < 2000.
   try ReplyContextTestDatabase.insertMessage(
     db,
     rowID: 2,
@@ -156,8 +150,6 @@ func messagesAfterEnrichesAssociatedReplyParent() throws {
 
 @Test
 func rawReplyToGUIDAloneIsNotAReply() throws {
-  // Messages sets reply_to_guid to the previous row in the chat on ordinary
-  // messages, so it does not mark a reply on its own.
   let db = try ReplyContextTestDatabase.makeConnection()
   let now = Date()
   try ReplyContextTestDatabase.insertMessage(
@@ -190,8 +182,6 @@ func rawReplyToGUIDAloneIsNotAReply() throws {
 
 @Test
 func threadedReplyIgnoresRawReplyToPreviousRow() throws {
-  // An inline reply also carries reply_to_guid pointing at the previous row,
-  // which can be a different message from the one replied to.
   let db = try ReplyContextTestDatabase.makeConnection()
   let now = Date()
   try ReplyContextTestDatabase.insertMessage(
@@ -285,9 +275,6 @@ func reactionsDoNotProduceReplyContext() throws {
     guid: "parent-guid",
     date: now.addingTimeInterval(-60)
   )
-  // Love reaction. `messages()` filters reactions out entirely; this test
-  // confirms reactions reaching `messagesAfter(includeReactions: true)`
-  // don't get flagged as a reply.
   try ReplyContextTestDatabase.insertMessage(
     db,
     rowID: 2,
@@ -319,7 +306,6 @@ func reactionsDoNotProduceReplyContext() throws {
 func replyParentMissingFromChatDbLeavesContextNil() throws {
   let db = try ReplyContextTestDatabase.makeConnection()
   let now = Date()
-  // Reply references a parent that was purged / never landed locally.
   try ReplyContextTestDatabase.insertMessage(
     db,
     rowID: 1,
@@ -341,11 +327,6 @@ func replyParentMissingFromChatDbLeavesContextNil() throws {
 
 @Test
 func multipleRepliesShareCachedParent() throws {
-  // Two distinct replies pointing at the same parent should both surface
-  // the parent's body + sender. The implementation memoizes parent
-  // lookups per query loop; this test pins the behavioural contract
-  // (two enrichments, identical text/sender) without reaching into the
-  // cache directly.
   let db = try ReplyContextTestDatabase.makeConnection()
   let now = Date()
   try ReplyContextTestDatabase.insertMessage(
