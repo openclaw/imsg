@@ -124,7 +124,6 @@ func rpcPollSendInvokesBridgeWithResolvedChat() async throws {
         ],
       ]
     },
-    // Stubbed: this test asserts bridge wiring, not row verification.
     verifyCaption: { _, _, _ in .delivered }
   )
 
@@ -134,13 +133,11 @@ func rpcPollSendInvokesBridgeWithResolvedChat() async throws {
       + #""reply_to":"parent-guid"}}"#
   )
 
-  // First call sends the poll…
   #expect(calls.first?.action == .sendPoll)
   #expect(calls.first?.params["chatGuid"] as? String == "iMessage;+;chat123")
   #expect(calls.first?.params["question"] as? String == "Dinner?")
   #expect(calls.first?.params["options"] as? [String] == ["Pizza", "Sushi"])
   #expect(calls.first?.params["selectedMessageGuid"] as? String == "parent-guid")
-  // …then echoes the question as a plain caption so it is visible on the balloon.
   #expect(calls.count == 2)
   #expect(calls.last?.action == .sendMessage)
   #expect(calls.last?.params["chatGuid"] as? String == "iMessage;+;chat123")
@@ -164,7 +161,6 @@ func rpcPollSendUsesCommentOverrideWithoutPollGuid() async throws {
       calls.append((action, params))
       return [:]
     },
-    // Stubbed: this test asserts bridge wiring, not row verification.
     verifyCaption: { _, _, _ in .delivered }
   )
 
