@@ -34,7 +34,6 @@ func rpcChatListPreservesEmptyTitle(hasJoinDate: Bool) async throws {
   try store.withConnection { db in
     try configureEmptyChatTitle(db, hasJoinDate: hasJoinDate)
   }
-  // Reopen after schema changes so the query chooses the matching date layout.
   let refreshed = try store.withConnection { db in
     try MessageStore(connection: db, path: ":memory:")
   }
