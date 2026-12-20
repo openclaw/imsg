@@ -84,7 +84,6 @@ func reactionsForMessageReturnsReactions(bulk: Bool) throws {
   let now = Date()
   try ReactionTestDatabase.seedBaseMessage(db, now: now)
 
-  // Love reaction from +456
   try db.run(
     """
     INSERT INTO message(ROWID, handle_id, text, guid, associated_message_guid, associated_message_type, date, is_from_me, service)
@@ -92,7 +91,6 @@ func reactionsForMessageReturnsReactions(bulk: Bool) throws {
     """,
     ReactionTestDatabase.appleEpoch(now.addingTimeInterval(-500))
   )
-  // Like reaction from me
   try db.run(
     """
     INSERT INTO message(ROWID, handle_id, text, guid, associated_message_guid, associated_message_type, date, is_from_me, service)
@@ -100,7 +98,6 @@ func reactionsForMessageReturnsReactions(bulk: Bool) throws {
     """,
     ReactionTestDatabase.appleEpoch(now.addingTimeInterval(-400))
   )
-  // Laugh reaction from +456
   try db.run(
     """
     INSERT INTO message(ROWID, handle_id, text, guid, associated_message_guid, associated_message_type, date, is_from_me, service)
@@ -108,7 +105,6 @@ func reactionsForMessageReturnsReactions(bulk: Bool) throws {
     """,
     ReactionTestDatabase.appleEpoch(now.addingTimeInterval(-300))
   )
-  // Custom emoji reaction (type 2006) from +456
   try db.run(
     """
     INSERT INTO message(ROWID, handle_id, text, guid, associated_message_guid, associated_message_type, date, is_from_me, service)
