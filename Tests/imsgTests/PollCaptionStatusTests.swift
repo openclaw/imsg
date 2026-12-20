@@ -127,6 +127,8 @@ func pollSendReportsCaptionFailureInsteadOfSwallowingIt() async throws {
     captionError: captionFailure
   )
 
+  // The poll itself still succeeded, so the guid survives and the command does
+  // not throw — re-sending the pair would duplicate the balloon.
   #expect(calls == 2)
   #expect(json["messageGuid"] as? String == "poll-guid")
 
@@ -150,6 +152,7 @@ func pollSendReportsCaptionFailureForUntypedErrors() async throws {
   let comment = try #require(json["comment"] as? [String: Any])
   #expect(comment["sent"] is NSNull)
   #expect(comment["error"] as? String == "boom")
+  // No transport disposition to report when the error is not a DeliveryFailure.
   #expect(comment["disposition"] == nil)
 }
 
@@ -409,6 +412,7 @@ func rpcPollSendReportsCaptionDeliveryWhenItLands() async throws {
 func rpcPollSendReportsUnknownWhenCaptionVerificationExpires() async throws {
   let result = try await runRPCPollSend(verification: .unknown)
 
+  // The balloon landed, so the send is still a success…
   #expect(result["ok"] as? Bool == true)
   let comment = try #require(result["comment"] as? [String: Any])
   #expect(comment["message_guid"] as? String == "caption-guid")
@@ -431,6 +435,8 @@ func rpcPollSendReportsRecordedCaptionFailureWithoutInferringRetrySafety() async
 func rpcPollSendReportsCaptionFailureWithoutFailingTheSend() async throws {
   let result = try await runRPCPollSend(captionError: captionFailure)
 
+  // The balloon landed, so `ok` must stay true — a caller that retried on
+  // `ok: false` would post a second poll.
   #expect(result["ok"] as? Bool == true)
   #expect(result["message_id"] as? String == "poll-guid")
 
