@@ -5,11 +5,6 @@ import Testing
 
 @testable import IMsgCore
 
-/// Pins framing, response order, and payloads for a fixed request script against a synthetic
-/// database. JSON object key order is not part of the protocol.
-///
-/// Requests go in one at a time, each waiting for its response line, because reads run
-/// concurrently and would otherwise race each other onto stdout.
 enum RPCGoldenFixture {
   static let requests: [String] = [
     #"{"jsonrpc":"2.0","id":1,"method":"chats.list","params":{"limit":10}}"#,
@@ -26,8 +21,7 @@ enum RPCGoldenFixture {
     #"[1,2]"#,
   ]
 
-  /// Fixed instants, so no field depends on when the test runs.
-  static let base = Date(timeIntervalSince1970: 1_767_225_600)  // 2026-01-01T00:00:00Z
+  static let base = Date(timeIntervalSince1970: 1_767_225_600)
 
   static func makeDatabase() throws -> String {
     let dir = FileManager.default.temporaryDirectory
@@ -88,7 +82,6 @@ enum RPCGoldenFixture {
     return path
   }
 
-  /// Runs the built `imsg rpc` and returns everything it wrote to stdout.
   static func transcript(databasePath: String) throws -> Data {
     let process = Process()
     process.executableURL = try goldenIMsgExecutableURL()
@@ -129,7 +122,6 @@ enum RPCGoldenFixture {
   }
 }
 
-/// Reads a pipe on its own thread and lets the caller wait for a number of complete lines.
 final class GoldenLineCollector: @unchecked Sendable {
   private let condition = NSCondition()
   private let handle: FileHandle
