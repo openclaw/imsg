@@ -63,7 +63,6 @@ func mutationMetadataIsOptionalOnOlderDatabases() throws {
 @Test(.timeLimit(.minutes(1)))
 func watcherReportsEditsAndUnsendsOnceWithoutAdvancingRowCursor() async throws {
   let store = try mutationFixture()
-  // Pre-existing edits are a baseline, not fresh watch events.
   try store.withConnection { db in
     try db.run("UPDATE message SET date_edited = 9000000000 WHERE ROWID = 1")
   }
@@ -85,7 +84,6 @@ func watcherReportsEditsAndUnsendsOnceWithoutAdvancingRowCursor() async throws {
   let paused = polls.pauseNextPoll()
   await polls.waitUntilPaused(paused)
   try store.withConnection { db in
-    // Old timestamps and equal stamps on different rows must not be skipped.
     try db.run("UPDATE message SET date_edited = 2000000000, text = 'edited' WHERE ROWID IN (1, 3)")
     try db.run("UPDATE message SET date_retracted = 2000000000 WHERE ROWID = 2")
   }
@@ -293,7 +291,6 @@ func unsendNeedsEveryOriginalPartRetracted() throws {
 @Test(.timeLimit(.minutes(1)))
 func watcherReportsAnEditThenAnUnsendRecordedOnlyAsRetractedParts() async throws {
   let store = try mutationFixture()
-  // An unsend from before the watcher started is a baseline, not a fresh watch event.
   try store.withConnection { db in
     try db.run(
       """
@@ -328,7 +325,6 @@ func watcherReportsAnEditThenAnUnsendRecordedOnlyAsRetractedParts() async throws
       WHERE ROWID = 1
       """, try summaryInfo(parts: 1, retracted: [0]))
   }
-  // Later polls must not repeat the unsend before the next new message.
   await polls.waitForPoll(baseline + 4)
   try store.withConnection { db in
     try db.run(

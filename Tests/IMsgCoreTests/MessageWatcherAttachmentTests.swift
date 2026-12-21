@@ -41,7 +41,6 @@ func messageWatcherWaitsForDownloadingAttachment() async throws {
       debounceInterval: 0.02, fallbackPollInterval: nil, attachmentWaitTimeout: 1
     )
   )
-  // Finish the download after the first poll has observed the missing file.
   await polls.waitUntilPaused(firstPoll)
   try Data("photo".utf8).write(to: file)
   polls.release(firstPoll)
