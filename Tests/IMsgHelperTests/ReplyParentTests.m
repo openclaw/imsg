@@ -251,6 +251,7 @@ int main(void) {
         kRpcDir = [home stringByAppendingPathComponent:@".imsg-rpc"];
         kRpcInDir = [kRpcDir stringByAppendingPathComponent:@"in"];
         kRpcOutDir = [kRpcDir stringByAppendingPathComponent:@"out"];
+        kRpcGuardDir = [kRpcDir stringByAppendingPathComponent:@"guard"];
         kDebugLogFile = [home stringByAppendingPathComponent:@".imsg-bridge.log"];
         NSFileManager *files = NSFileManager.defaultManager;
         [files createDirectoryAtPath:kRpcInDir withIntermediateDirectories:YES attributes:nil error:nil];

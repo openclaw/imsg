@@ -36,7 +36,7 @@ func injectedHelperWiresStickerSendAction() throws {
   #expect(sendStickerBody.contains(#"@{@"eogcd": @3, @"ust": @YES}"#))
   #expect(sendStickerBody.contains("buildAttachmentAttributed(transferGuid, filename, 0)"))
   #expect(sendStickerBody.contains("findMessagePart(chat, selectedMessageGuid, targetPartIndex)"))
-  #expect(sendStickerBody.contains("stickerMessageBelongsToChat"))
+  #expect(sendStickerBody.contains("storedMessageBelongsToChat"))
   #expect(sendStickerBody.contains("registerPreparedTransfer"))
   #expect(sendStickerBody.contains("targetPartIndex"))
   #expect(secureOpenBody.contains("open(root.fileSystemRepresentation"))

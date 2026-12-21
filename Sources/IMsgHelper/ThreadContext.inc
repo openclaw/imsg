@@ -360,6 +360,28 @@ static void scheduleThreadContextClear(IMChat *chat, NSString *threadIdentifier)
     });
 }
 
+static id threadedSendReceiver(IMChat *chat, SEL *outSelector) {
+    id registry = safelyReadObjectSelector(chat, @selector(chatRegistry));
+    SEL registrySendSel = NSSelectorFromString(@"_chat:sendMessage:");
+    if (registry && [registry respondsToSelector:registrySendSel]) {
+        *outSelector = registrySendSel;
+        return registry;
+    }
+    *outSelector = @selector(sendMessage:);
+    return [chat respondsToSelector:@selector(sendMessage:)] ? chat : nil;
+}
+
+static void sendThreadedMessage(IMChat *chat, id message, NSString *threadIdentifier,
+                                id threadOriginator, id receiver, SEL selector) {
+    prepareThreadContextForSend(chat, threadIdentifier, threadOriginator);
+    if (receiver && receiver != chat) {
+        ((void (*)(id, SEL, id, id))objc_msgSend)(receiver, selector, chat, message);
+    } else {
+        [chat performSelector:@selector(sendMessage:) withObject:message];
+    }
+    scheduleThreadContextClear(chat, threadIdentifier);
+}
+
 static void dispatchIMMessageInChat(IMChat *chat,
                                     id message,
                                     NSString *threadIdentifier,
@@ -370,27 +392,7 @@ static void dispatchIMMessageInChat(IMChat *chat,
         [chat performSelector:@selector(sendMessage:) withObject:message];
         return;
     }
-
-    prepareThreadContextForSend(chat, threadIdentifier, threadOriginator);
-    id registry = nil;
-    if ([chat respondsToSelector:@selector(chatRegistry)]) {
-        registry = [chat performSelector:@selector(chatRegistry)];
-    }
-    SEL registrySendSel = NSSelectorFromString(@"_chat:sendMessage:");
-    if (registry && [registry respondsToSelector:registrySendSel]) {
-        NSMethodSignature *sig = [registry methodSignatureForSelector:registrySendSel];
-        NSInvocation *inv = [NSInvocation invocationWithMethodSignature:sig];
-        [inv setSelector:registrySendSel];
-        [inv setTarget:registry];
-        __unsafe_unretained id chatArg = chat;
-        __unsafe_unretained id messageArg = message;
-        [inv setArgument:&chatArg atIndex:2];
-        [inv setArgument:&messageArg atIndex:3];
-        [inv invoke];
-        scheduleThreadContextClear(chat, threadIdentifier);
-        return;
-    }
-    [chat performSelector:@selector(sendMessage:) withObject:message];
-    scheduleThreadContextClear(chat, threadIdentifier);
+    SEL selector = NULL;
+    id receiver = threadedSendReceiver(chat, &selector);
+    sendThreadedMessage(chat, message, threadIdentifier, threadOriginator, receiver, selector);
 }
-

@@ -14,7 +14,7 @@ static NSDictionary *icloudSyncSelectorStatus(void) {
         && [hooksClass instancesRespondToSelector:NSSelectorFromString(kICloudLastSyncDateSelector)];
     BOOL sync = status
         && [hooksClass instancesRespondToSelector:NSSelectorFromString(kICloudStartSyncSelector)];
-    return @{@"status": @(status), @"sync": @(sync)};
+    return @{@"status": statusBoolean(status), @"sync": statusBoolean(sync)};
 }
 
 /// The shared hooks instance, only when it responds to every named selector.

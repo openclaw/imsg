@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add guarded exact bridge actions for chat read/unread, recoverable chat deletion, message deletion, tapbacks, threaded replies and edits. Each acts only on an existing chat with an exact GUID and participant roster, only within the helper instance that advertised it, and at most once through a caller-revocable permit; `status` reports `helper_instance_id`. v2 requests whose envelope id differs from their queue file are refused.
 - Read long bridge events without repeatedly scanning the unfinished line in watch and RPC subscriptions.
 - Shrink Linux release downloads by stripping debug data from the archived executable. Local builds retain their debug information.
 - Recover deleted direct chats without a stored account only through the service's sole account, retain that account for receipt verification, and refuse ambiguous recovery before SMS fallback. Fixes #426; thanks @jacketlabs (#427).

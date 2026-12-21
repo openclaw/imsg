@@ -25,7 +25,8 @@ static NSString *messageMutationOwnershipError(id item) {
 
 /// `edit-message`: rewrite an existing message via the edit selector
 /// appropriate for the running macOS. Preserves BB's "Compatability" typo.
-static NSDictionary *handleEditMessage(NSInteger requestId, NSDictionary *params) {
+static NSDictionary *handleEditMessage(NSInteger requestId, NSDictionary *params,
+                                       IMsgGuard *guard) {
     NSString *chatGuid = params[@"chatGuid"];
     NSString *messageGuid = params[@"messageGuid"];
     NSString *newText = params[@"editedMessage"];
@@ -39,7 +40,7 @@ static NSDictionary *handleEditMessage(NSInteger requestId, NSDictionary *params
     if (!newText.length) return errorResponse(requestId, @"Missing editedMessage");
     if (!bcText) bcText = newText;
 
-    IMChat *chat = resolveChatByGuid(chatGuid);
+    IMChat *chat = guard ? guard.chat : resolveChatByGuid(chatGuid);
     if (!chat) {
         return errorResponse(requestId,
             [NSString stringWithFormat:@"Chat not found: %@", chatGuid]);
@@ -62,73 +63,58 @@ static NSDictionary *handleEditMessage(NSInteger requestId, NSDictionary *params
     NSString *ownershipError = messageMutationOwnershipError(item);
     if (ownershipError) return errorResponse(requestId, ownershipError);
 
+    SEL translationSel = @selector(editMessageItem:atPartIndex:withNewPartText:newPartTranslation:backwardCompatabilityText:);
+    SEL itemSel = @selector(editMessageItem:atPartIndex:withNewPartText:backwardCompatabilityText:);
+    SEL messageSel = @selector(editMessage:atPartIndex:withNewPartText:backwardCompatabilityText:);
+    SEL editSelector = NULL;
+    if (gHasEditMessageItemTranslation && [chat respondsToSelector:translationSel]) {
+        editSelector = translationSel;
+    } else if (gHasEditMessageItem && [chat respondsToSelector:itemSel]) {
+        editSelector = itemSel;
+    } else if (gHasEditMessage && [chat respondsToSelector:messageSel]) {
+        editSelector = messageSel;
+    }
+    NSMethodSignature *sig = editSelector ? [chat methodSignatureForSelector:editSelector] : nil;
+    BOOL signatureOk = sig && sig.numberOfArguments >= 6;
+    for (NSUInteger i = 2; signatureOk && i < sig.numberOfArguments; i++) {
+        const char *type = [sig getArgumentTypeAtIndex:i];
+        signatureOk = i == 3 ? strcmp(type, @encode(NSInteger)) == 0 : type[0] == '@';
+    }
+    if (!signatureOk) {
+        return errorResponse(requestId, @"This chat does not implement a usable edit selector");
+    }
+    BOOL editsMessage = sel_isEqual(editSelector, messageSel);
+    id editTarget = editsMessage
+        ? safelyReadObjectSelector(item, @selector(message))
+        : ([item respondsToSelector:@selector(messageItem)]
+            ? safelyReadObjectSelector(item, @selector(messageItem)) : item);
+    if (!editTarget) {
+        return errorResponse(requestId,
+            [NSString stringWithFormat:@"Message object not found: %@", messageGuid]);
+    }
+    if (!guardEnter(guard, NSStringFromSelector(editSelector))) {
+        return errorResponse(requestId, guard.error);
+    }
+
     @try {
         NSInteger localPartIndex = partIndex;
-        if (gHasEditMessageItemTranslation) {
-            // macOS 26 path: editMessageItem: gained a newPartTranslation: parameter
-            // inserted before backwardCompatabilityText:. The pre-26 selectors below
-            // no longer exist on Tahoe, so without this branch edit silently reports
-            // "no selector available". Pass nil translation (no localized override).
-            id messageItem = [item respondsToSelector:@selector(messageItem)]
-                ? [item performSelector:@selector(messageItem)] : item;
-            SEL sel = @selector(editMessageItem:atPartIndex:withNewPartText:newPartTranslation:backwardCompatabilityText:);
-            NSMethodSignature *sig = [chat methodSignatureForSelector:sel];
-            NSInvocation *inv = [NSInvocation invocationWithMethodSignature:sig];
-            [inv setSelector:sel];
-            [inv setTarget:chat];
-            __unsafe_unretained id ci = messageItem;
-            [inv setArgument:&ci atIndex:2];
-            [inv setArgument:&localPartIndex atIndex:3];
-            __unsafe_unretained NSAttributedString *newBodyArg = newBody;
-            [inv setArgument:&newBodyArg atIndex:4];
+        NSInvocation *inv = [NSInvocation invocationWithMethodSignature:sig];
+        [inv setSelector:editSelector];
+        [inv setTarget:chat];
+        __unsafe_unretained id targetArg = editTarget;
+        [inv setArgument:&targetArg atIndex:2];
+        [inv setArgument:&localPartIndex atIndex:3];
+        __unsafe_unretained NSAttributedString *newBodyArg = newBody;
+        [inv setArgument:&newBodyArg atIndex:4];
+        NSInteger bcIndex = 5;
+        if (sel_isEqual(editSelector, translationSel)) {
             id translationArg = nil;
             [inv setArgument:&translationArg atIndex:5];
-            __unsafe_unretained NSAttributedString *bcArg = bcBody;
-            [inv setArgument:&bcArg atIndex:6];
-            [inv invoke];
-        } else if (gHasEditMessageItem) {
-            // editMessageItem: takes the IMMessageItem, not the chat item.
-            // findMessageItem returns an IMMessagePartChatItem; reach the
-            // backing item via -messageItem.
-            id messageItem = [item respondsToSelector:@selector(messageItem)]
-                ? [item performSelector:@selector(messageItem)] : item;
-            SEL sel = @selector(editMessageItem:atPartIndex:withNewPartText:backwardCompatabilityText:);
-            NSMethodSignature *sig = [chat methodSignatureForSelector:sel];
-            NSInvocation *inv = [NSInvocation invocationWithMethodSignature:sig];
-            [inv setSelector:sel];
-            [inv setTarget:chat];
-            __unsafe_unretained id ci = messageItem;
-            [inv setArgument:&ci atIndex:2];
-            [inv setArgument:&localPartIndex atIndex:3];
-            __unsafe_unretained NSAttributedString *newBodyArg = newBody;
-            [inv setArgument:&newBodyArg atIndex:4];
-            __unsafe_unretained NSAttributedString *bcArg = bcBody;
-            [inv setArgument:&bcArg atIndex:5];
-            [inv invoke];
-        } else {
-            // macOS 13 path
-            SEL sel = @selector(editMessage:atPartIndex:withNewPartText:backwardCompatabilityText:);
-            id message = nil;
-            if ([item respondsToSelector:@selector(message)]) {
-                message = [item performSelector:@selector(message)];
-            }
-            if (!message) {
-                return errorResponse(requestId,
-                    [NSString stringWithFormat:@"Message object not found: %@", messageGuid]);
-            }
-            NSMethodSignature *sig = [chat methodSignatureForSelector:sel];
-            NSInvocation *inv = [NSInvocation invocationWithMethodSignature:sig];
-            [inv setSelector:sel];
-            [inv setTarget:chat];
-            __unsafe_unretained id msg = message;
-            [inv setArgument:&msg atIndex:2];
-            [inv setArgument:&localPartIndex atIndex:3];
-            __unsafe_unretained NSAttributedString *newBodyArg = newBody;
-            [inv setArgument:&newBodyArg atIndex:4];
-            __unsafe_unretained NSAttributedString *bcArg = bcBody;
-            [inv setArgument:&bcArg atIndex:5];
-            [inv invoke];
+            bcIndex = 6;
         }
+        __unsafe_unretained NSAttributedString *bcArg = bcBody;
+        [inv setArgument:&bcArg atIndex:bcIndex];
+        [inv invoke];
     } @catch (NSException *ex) {
         return errorResponse(requestId, ex.reason ?: @"edit-message failed");
     }
@@ -184,14 +170,15 @@ static NSDictionary *handleUnsendMessage(NSInteger requestId, NSDictionary *para
 /// `delete-message`: remove a single message from the chat. `deleteChatItems:`
 /// silently ignores anything but the chat's own loaded transcript items, so an
 /// older message is loaded into the transcript and every part is deleted.
-static NSDictionary *handleDeleteMessage(NSInteger requestId, NSDictionary *params) {
+static NSDictionary *handleDeleteMessage(NSInteger requestId, NSDictionary *params,
+                                         IMsgGuard *guard) {
     NSString *chatGuid = params[@"chatGuid"];
     NSString *messageGuid = params[@"messageGuid"];
 
     if (!chatGuid.length) return errorResponse(requestId, @"Missing chatGuid");
     if (!messageGuid.length) return errorResponse(requestId, @"Missing messageGuid");
 
-    IMChat *chat = resolveChatByGuid(chatGuid);
+    IMChat *chat = guard ? guard.chat : resolveChatByGuid(chatGuid);
     if (!chat) {
         return errorResponse(requestId,
             [NSString stringWithFormat:@"Chat not found: %@", chatGuid]);
@@ -236,6 +223,10 @@ static NSDictionary *handleDeleteMessage(NSInteger requestId, NSDictionary *para
         }
     }
 
+    if (guard && ![chat respondsToSelector:sel]) {
+        return notStartedResponse(requestId, @"deleteChatItems: not available");
+    }
+    if (!guardEnter(guard, @"deleteChatItems:")) return errorResponse(requestId, guard.error);
     @try {
         [chat performSelector:sel withObject:parts];
     } @catch (NSException *ex) {

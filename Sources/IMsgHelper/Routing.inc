@@ -21,7 +21,7 @@ static NSDictionary* dispatchAction(NSInteger legacyId, NSString *action,
         if (!params[@"sendAt"]) {
             return errorResponseWithDisposition(legacyId, @"Missing scheduled delivery time", @"not_started");
         }
-        return handleSendMessage(legacyId, params);
+        return handleSendMessage(legacyId, params, nil);
     }
     if ([action isEqualToString:@"send-message"]) {
         if (params[@"sendAt"]) {
@@ -30,13 +30,13 @@ static NSDictionary* dispatchAction(NSInteger legacyId, NSString *action,
         if (params[@"richLinkPreview"] || params[@"richLinkURL"]) {
             return errorResponse(legacyId, @"Use send-rich-link for URL previews");
         }
-        return handleSendMessage(legacyId, params);
+        return handleSendMessage(legacyId, params, nil);
     }
     if ([action isEqualToString:@"send-rich-link"]) {
         if (![params[@"richLinkPreview"] isKindOfClass:[NSDictionary class]]) {
             return errorResponse(legacyId, @"Missing rich-link descriptor");
         }
-        return handleSendMessage(legacyId, params);
+        return handleSendMessage(legacyId, params, nil);
     }
     if ([action isEqualToString:@"send-multipart"]) return handleSendMultipart(legacyId, params);
     if ([action isEqualToString:@"send-attachment"]) return handleSendAttachment(legacyId, params);
@@ -45,11 +45,11 @@ static NSDictionary* dispatchAction(NSInteger legacyId, NSString *action,
     if ([action isEqualToString:@"send-poll-vote"]) return handleSendPollVote(legacyId, params);
     if ([action isEqualToString:@"send-poll-unvote"]) return handleSendPollUnvote(legacyId, params);
     if ([action isEqualToString:@"send-balloon"]) return handleSendBalloon(legacyId, params);
-    if ([action isEqualToString:@"send-reaction"]) return handleSendReaction(legacyId, params);
+    if ([action isEqualToString:@"send-reaction"]) return handleSendReaction(legacyId, params, nil);
     if ([action isEqualToString:@"notify-anyways"]) return handleNotifyAnyways(legacyId, params);
-    if ([action isEqualToString:@"edit-message"]) return handleEditMessage(legacyId, params);
+    if ([action isEqualToString:@"edit-message"]) return handleEditMessage(legacyId, params, nil);
     if ([action isEqualToString:@"unsend-message"]) return handleUnsendMessage(legacyId, params);
-    if ([action isEqualToString:@"delete-message"]) return handleDeleteMessage(legacyId, params);
+    if ([action isEqualToString:@"delete-message"]) return handleDeleteMessage(legacyId, params, nil);
     if ([action isEqualToString:@"start-typing"]) return handleStartTyping(legacyId, params);
     if ([action isEqualToString:@"stop-typing"]) return handleStopTyping(legacyId, params);
     if ([action isEqualToString:@"check-typing-status"]) return handleCheckTypingStatus(legacyId, params);
@@ -111,7 +111,18 @@ static NSDictionary* processV2Envelope(NSDictionary *envelope) {
     // have dispatched, so the outcome stays uncertain and is never replayed.
     NSDictionary *legacy = nil;
     @try {
-        legacy = dispatchAction(0, action, params);
+        if ([guardedActionNames() containsObject:action]) {
+            NSNumber *version = envelope[@"v"];
+            if (![version isKindOfClass:[NSNumber class]]
+                || CFGetTypeID((__bridge CFTypeRef)version) != CFNumberGetTypeID()
+                || CFNumberIsFloatType((__bridge CFNumberRef)version) || ![version isEqualToNumber:@2]) {
+                return errorResponseV2WithDisposition(uuid, @"Guarded actions require integer v: 2",
+                                                      guardRefusalDisposition(uuid));
+            }
+            legacy = dispatchGuardedAction(uuid, action, params);
+        } else {
+            legacy = dispatchAction(0, action, params);
+        }
     } @catch (NSException *exception) {
         NSLog(@"[imsg-bridge v2] action=%@ id=%@ raised %@: %@",
               action, uuid, exception.name, exception.reason);
@@ -127,9 +138,13 @@ static NSDictionary* processV2Envelope(NSDictionary *envelope) {
     if (!ok) {
         NSString *errMsg = legacy[@"error"];
         NSString *disposition = legacy[@"delivery_disposition"];
-        return disposition.length
+        NSMutableDictionary *failure = [(disposition.length
             ? errorResponseV2WithDisposition(uuid, errMsg ?: @"Unknown error", disposition)
-            : errorResponseV2(uuid, errMsg ?: @"Unknown error");
+            : errorResponseV2(uuid, errMsg ?: @"Unknown error")) mutableCopy];
+        for (NSString *key in @[@"helper_instance_id", @"method"]) {
+            if (legacy[key]) failure[key] = legacy[key];
+        }
+        return failure;
     }
 
     NSMutableDictionary *data = [NSMutableDictionary dictionaryWithDictionary:legacy];

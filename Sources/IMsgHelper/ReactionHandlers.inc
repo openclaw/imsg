@@ -33,7 +33,8 @@ static id buildEmojiTapbackMessage(NSAttributedString *body,
     return invokeReturningObject(inv);
 }
 
-static NSDictionary *handleSendReaction(NSInteger requestId, NSDictionary *params) {
+static NSDictionary *handleSendReaction(NSInteger requestId, NSDictionary *params,
+                                        IMsgGuard *guard) {
     NSString *chatGuid = params[@"chatGuid"];
     NSString *selectedMessageGuid = params[@"selectedMessageGuid"];
     NSString *reactionType = params[@"reactionType"];
@@ -53,7 +54,7 @@ static NSDictionary *handleSendReaction(NSInteger requestId, NSDictionary *param
         return errorResponse(requestId, @"Emoji tapback IMMessage initializer unavailable on this macOS");
     }
 
-    IMChat *chat = resolveChatByGuid(chatGuid);
+    IMChat *chat = guard ? guard.chat : resolveChatByGuid(chatGuid);
     if (!chat) {
         return errorResponse(requestId,
             [NSString stringWithFormat:@"Chat not found: %@", chatGuid]);
@@ -112,7 +113,7 @@ static NSDictionary *handleSendReaction(NSInteger requestId, NSDictionary *param
         verb = removed;
     }
     id parentChatItem = findMessagePart(chat, targetGUID, partIndex);
-    if (!parentChatItem && partIndex != 0) {
+    if (!parentChatItem && (partIndex != 0 || guard)) {
         return errorResponse(requestId, @"Reaction message part not found");
     }
     id text = safelyReadObjectSelector(parentChatItem, @selector(text));
@@ -138,10 +139,9 @@ static NSDictionary *handleSendReaction(NSInteger requestId, NSDictionary *param
     // imagent silently dropped the reaction.
     NSDictionary *summary = @{ @"amc": @1,
                                @"ams": parentText ?: @"" };
-    debugLog(@"handleSendReaction: target=%@ type=%lld range={%lu,%lu} body=%@",
+    debugLog(@"handleSendReaction: target=%@ type=%lld range={%lu,%lu}",
              associatedRef, associatedType,
-             (unsigned long)targetRange.location, (unsigned long)targetRange.length,
-             quoted);
+             (unsigned long)targetRange.location, (unsigned long)targetRange.length);
 
     @try {
         id imMessage = emoji.length
@@ -157,6 +157,10 @@ static NSDictionary *handleSendReaction(NSInteger requestId, NSDictionary *param
         if (!imMessage) {
             return errorResponse(requestId, @"Could not build reaction IMMessage");
         }
+        if (![chat respondsToSelector:@selector(sendMessage:)]) {
+            return errorResponse(requestId, @"sendMessage: not available");
+        }
+        if (!guardEnter(guard, @"sendMessage:")) return errorResponse(requestId, guard.error);
         [chat performSelector:@selector(sendMessage:) withObject:imMessage];
         debugLog(@"handleSendReaction: dispatched");
         NSString *guid = outgoingMessageGuid(imMessage);

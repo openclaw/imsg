@@ -216,6 +216,10 @@ static BOOL stickerTransferSelectorsAvailable(void) {
             @"registerTransferWithDaemon:")];
 }
 
+static NSNumber *statusBoolean(BOOL value) {
+    return value ? @YES : @NO;
+}
+
 static NSDictionary* handleStatus(NSInteger requestId, NSDictionary *params) {
     Class registryClass = NSClassFromString(@"IMChatRegistry");
     id registry = registryClass && [registryClass respondsToSelector:@selector(sharedInstance)]
@@ -319,94 +323,98 @@ static NSDictionary* handleStatus(NSInteger requestId, NSDictionary *params) {
     BOOL stickerAttach = stickerSend && stickerTargetMembership && stickerTargetLookup
         && stickerAssociatedMessage;
     NSDictionary *selectors = @{
-        @"editMessageItemTranslation": @(gHasEditMessageItemTranslation),
-        @"editMessageItem": @(gHasEditMessageItem),
-        @"editMessage": @(gHasEditMessage),
-        @"retractMessagePart": @(gHasRetractMessagePart),
-        @"sendMessageReason": @(gHasSendMessageReason),
-        @"sendMessage": @(chatSend),
-        @"clientMessageGuid": @(clientMessageGuid),
-        @"clientMessageGuidReservation": @(clientMessageGuid),
-        @"sendAttachment": @(attachmentSend),
-        @"sendMultipart": @(chatSend),
-        @"sendMentions": @(chatSend),
-        @"sendReaction": @(reactionSend),
-        @"emojiTapbackMessage": @(
+        @"editMessageItemTranslation": statusBoolean(gHasEditMessageItemTranslation),
+        @"editMessageItem": statusBoolean(gHasEditMessageItem),
+        @"editMessage": statusBoolean(gHasEditMessage),
+        @"retractMessagePart": statusBoolean(gHasRetractMessagePart),
+        @"sendMessageReason": statusBoolean(gHasSendMessageReason),
+        @"sendMessage": statusBoolean(chatSend),
+        @"clientMessageGuid": statusBoolean(clientMessageGuid),
+        @"clientMessageGuidReservation": statusBoolean(clientMessageGuid),
+        @"sendAttachment": statusBoolean(attachmentSend),
+        @"sendMultipart": statusBoolean(chatSend),
+        @"sendMentions": statusBoolean(chatSend),
+        @"sendReaction": statusBoolean(reactionSend),
+        @"emojiTapbackMessage": statusBoolean(
             [chatClass instancesRespondToSelector:@selector(sendMessage:)]
                 && emojiTapbackMessageInitializerAvailable()),
-        @"pollPayloadMessage": @(
+        @"pollPayloadMessage": statusBoolean(
             [chatClass instancesRespondToSelector:@selector(sendMessage:)]
                 && pollPayloadMessageInitializerAvailable()),
-        @"extensionBalloonMessage": @(
+        @"extensionBalloonMessage": statusBoolean(
             [chatClass instancesRespondToSelector:@selector(sendMessage:)]
                 && pollPayloadMessageInitializerAvailable()
                 && pollVoteMessageInitializerAvailable()),
-        @"pollVoteMessage": @(
+        @"pollVoteMessage": statusBoolean(
             [chatClass instancesRespondToSelector:@selector(sendMessage:)]
                 && pollVoteMessageInitializerAvailable() && activeSenderHandle),
-        @"typing": @(typingAvailable),
-        @"read": @(readAvailable),
-        @"createChat": @(createChat),
-        @"markChatUnread": @(
+        @"typing": statusBoolean(typingAvailable),
+        @"read": statusBoolean(readAvailable),
+        @"createChat": statusBoolean(createChat),
+        @"markChatUnread": statusBoolean(
             [chatClass instancesRespondToSelector:@selector(markLastMessageAsUnread)]),
-        @"deleteMessage": @(
+        @"deleteMessage": statusBoolean(
             [chatClass instancesRespondToSelector:@selector(deleteChatItems:)]),
-        @"notifyAnyways": @(
+        @"notifyAnyways": statusBoolean(
             [chatClass instancesRespondToSelector:@selector(markChatItemAsNotifyRecipient:)]),
-        @"setDisplayName": @(
+        @"setDisplayName": statusBoolean(
             [chatClass instancesRespondToSelector:@selector(_setDisplayName:)]),
-        @"updateGroupPhoto": @(
+        @"updateGroupPhoto": statusBoolean(
             [chatClass instancesRespondToSelector:@selector(sendGroupPhotoUpdate:)]),
-        @"addParticipant": @(addParticipant),
-        @"removeParticipant": @(removeParticipant),
-        @"leaveChat": @(groupLeaveSelector(chatClass) != NULL),
-        @"checkIMessageAvailability": @(handleCheck),
+        @"addParticipant": statusBoolean(addParticipant),
+        @"removeParticipant": statusBoolean(removeParticipant),
+        @"leaveChat": statusBoolean(groupLeaveSelector(chatClass) != NULL),
+        @"checkIMessageAvailability": statusBoolean(handleCheck),
         @"icloudSyncStatus": icloudSelectors[@"status"],
         @"icloudSync": icloudSelectors[@"sync"],
         @"nicknameLookup": nicknameSelectors[@"nickname_lookup"],
         @"namePhotoShouldOffer": nicknameSelectors[@"should_offer"],
         @"namePhotoShare": nicknameSelectors[@"share"],
         @"namePhotoSet": nicknameSelectors[@"set"],
-        @"stickerSetIsSticker": @(stickerSetIsSticker),
-        @"stickerSetUserInfo": @(stickerSetUserInfo),
-        @"stickerSetAttribution": @(stickerSetAttribution),
-        @"stickerTransferCenter": @(stickerTransferCenter),
-        @"stickerReplyTo": @(stickerReplyTo),
-        @"stickerTargetMembership": @(stickerTargetMembership),
-        @"stickerTargetLookup": @(stickerTargetLookup),
-        @"stickerAttachmentMessage": @(stickerAttachmentMessage),
-        @"stickerAssociatedMessage": @(stickerAssociatedMessage),
-        @"stickerSend": @(stickerSend),
-        @"stickerAttach": @(stickerAttach),
+        @"stickerSetIsSticker": statusBoolean(stickerSetIsSticker),
+        @"stickerSetUserInfo": statusBoolean(stickerSetUserInfo),
+        @"stickerSetAttribution": statusBoolean(stickerSetAttribution),
+        @"stickerTransferCenter": statusBoolean(stickerTransferCenter),
+        @"stickerReplyTo": statusBoolean(stickerReplyTo),
+        @"stickerTargetMembership": statusBoolean(stickerTargetMembership),
+        @"stickerTargetLookup": statusBoolean(stickerTargetLookup),
+        @"stickerAttachmentMessage": statusBoolean(stickerAttachmentMessage),
+        @"stickerAssociatedMessage": statusBoolean(stickerAssociatedMessage),
+        @"stickerSend": statusBoolean(stickerSend),
+        @"stickerAttach": statusBoolean(stickerAttach),
         // An attached sticker's placement rides in the sticker user info the
         // attach path already writes, so it needs no selector of its own.
-        @"stickerPlacement": @(stickerAttach),
-        @"urlPreviewMessage": @(urlPreviewMessageInitializerAvailable()),
+        @"stickerPlacement": statusBoolean(stickerAttach),
+        @"urlPreviewMessage": statusBoolean(urlPreviewMessageInitializerAvailable()),
         @"sendRichLinkAction": @YES,
-        @"pollUpdateMessage": @(
+        @"pollUpdateMessage": statusBoolean(
             [chatClass instancesRespondToSelector:@selector(sendMessage:)]
                 && pollVoteMessageInitializerAvailable() && activeSenderHandle),
-        @"deleteChatRecoverable": @(hasRegistry &&
+        @"deleteChatRecoverable": statusBoolean(hasRegistry &&
             [registryClass instancesRespondToSelector:NSSelectorFromString(
                 @"moveMessagesInChatsToRecentlyDeleted:deleteDate:synchronously:completionHandler:")]),
-        @"deleteChat": @(hasRegistry &&
+        @"deleteChat": statusBoolean(hasRegistry &&
             [registryClass instancesRespondToSelector:NSSelectorFromString(@"deleteChat:")]),
-        @"removeChat": @(hasRegistry &&
+        @"removeChat": statusBoolean(hasRegistry &&
             [registryClass instancesRespondToSelector:NSSelectorFromString(@"_chat_remove:")])
     };
 
     return successResponse(requestId, @{
         @"injected": @YES,
-        @"registry_available": @(hasRegistry),
+        @"registry_available": statusBoolean(hasRegistry),
         @"chat_count": @(chatCount),
-        @"typing_available": @(typingAvailable),
-        @"read_available": @(readAvailable),
+        @"typing_available": statusBoolean(typingAvailable),
+        @"read_available": statusBoolean(readAvailable),
         @"bridge_version": @2,
-        @"v2_ready": @(rpcInboxTimer != nil),
+        @"v2_ready": statusBoolean(rpcInboxTimer != nil),
         @"helper_version": @IMSG_BRIDGE_HELPER_VERSION,
         @"attachment_metadata": @YES,
         @"multipart_attachments": @YES,
-        @"client_message_guid": @(clientMessageGuid),
+        @"client_message_guid": statusBoolean(clientMessageGuid),
+        @"helper_instance_id": kHelperInstanceId ?: @"",
+        @"guarded_actions": statusBoolean(rpcInboxTimer && kGuardRootReady && kHelperInstanceId.length
+                                         && rpcDirectoryState(kRpcGuardDir) == RPCDirectorySecure),
+        @"guarded_action_names": guardedActionNames(),
         @"selectors": selectors
     });
 }

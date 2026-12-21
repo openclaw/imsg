@@ -301,12 +301,6 @@ static BOOL removeStickerTransferFileSecurely(NSString *path) {
     return result == 0 || savedErrno == ENOENT;
 }
 
-static BOOL stickerMessageBelongsToChat(IMChat *chat, NSString *messageGuid) {
-    SEL selector = NSSelectorFromString(@"hasStoredMessageWithGUID:");
-    if (!chat || !messageGuid.length || ![chat respondsToSelector:selector]) return NO;
-    return ((BOOL (*)(id, SEL, id))objc_msgSend)(chat, selector, messageGuid);
-}
-
 static BOOL stickerPlacementNumber(id value, double minimum, double maximum,
                                    double *outValue) {
     if (![value isKindOfClass:[NSNumber class]]

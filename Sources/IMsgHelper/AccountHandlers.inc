@@ -114,11 +114,11 @@ static NSDictionary *nicknameSharingSelectorStatus(void) {
         [nnClass instancesRespondToSelector:@selector(shouldOfferNicknameSharingForChat:)];
     NSString *shareSelector = nicknameSharingMutationSelectorName(nnClass);
     return @{
-        @"controller": @(hasSharedInstance),
-        @"nickname_lookup": @(hasSharedInstance && hasLookup),
-        @"should_offer": @(hasSharedInstance && hasShouldOffer),
-        @"share": @(hasSharedInstance && shareSelector != nil),
-        @"set": @(hasSharedInstance && personalNicknameSetAvailable()),
+        @"controller": statusBoolean(hasSharedInstance),
+        @"nickname_lookup": statusBoolean(hasSharedInstance && hasLookup),
+        @"should_offer": statusBoolean(hasSharedInstance && hasShouldOffer),
+        @"share": statusBoolean(hasSharedInstance && shareSelector != nil),
+        @"set": statusBoolean(hasSharedInstance && personalNicknameSetAvailable()),
         @"share_selector": shareSelector ?: [NSNull null]
     };
 }

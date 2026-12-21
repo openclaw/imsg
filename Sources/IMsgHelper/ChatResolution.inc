@@ -38,6 +38,19 @@ static BOOL reserveTrackedMessageGuid(NSString *guid) {
     return available;
 }
 
+static void releaseTrackedMessageGuid(NSString *guid) {
+    if (!guid.length) return;
+    os_unfair_lock_lock(&trackedMessageGuidLock);
+    [trackedMessageGuids removeObject:guid];
+    os_unfair_lock_unlock(&trackedMessageGuidLock);
+}
+
+static BOOL storedMessageBelongsToChat(IMChat *chat, NSString *messageGuid) {
+    SEL selector = NSSelectorFromString(@"hasStoredMessageWithGUID:");
+    if (!chat || !messageGuid.length || ![chat respondsToSelector:selector]) return NO;
+    return ((BOOL (*)(id, SEL, id))objc_msgSend)(chat, selector, messageGuid);
+}
+
 static NSString *serviceNameForChat(IMChat *chat, NSString *chatGuid) {
     NSString *serviceName = nil;
     if ([chat respondsToSelector:@selector(account)]) {

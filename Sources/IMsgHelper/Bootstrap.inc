@@ -72,6 +72,7 @@ static void bridgeClaimOwnership(void) {
 
 static void bridgeActivate(void) {
     @autoreleasepool {
+            kHelperInstanceId = NSUUID.UUID.UUIDString;
             // Connect to IMDaemon for full IMCore access
             Class daemonClass = NSClassFromString(@"IMDaemonController");
             if (daemonClass) {

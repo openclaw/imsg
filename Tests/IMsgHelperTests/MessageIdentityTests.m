@@ -152,7 +152,7 @@ int main(void) {
             dispatchedMessage = nil;
             NSDictionary *result = handleSendMessage(1, @{
                 @"chatGuid": @"iMessage;+;chat-test", @"message": @"hello", @"ddScan": deferred
-            });
+            }, nil);
             check([result[@"success"] boolValue], @"Text send succeeds through the synthetic chat");
             check([result[@"messageGuid"] isEqual:@"new-message-guid"],
                   @"Acknowledgment identifies the constructed message, never stale chat history");
@@ -168,7 +168,7 @@ int main(void) {
             NSDictionary *result = handleSendReaction(2, @{
                 @"chatGuid": @"iMessage;+;chat-test", @"selectedMessageGuid": reference,
                 @"reactionType": @"like", @"partIndex": [reference hasPrefix:@"p:"] ? @0 : @1
-            });
+            }, nil);
             IdentityMessage *message = dispatchedMessage;
             check([result[@"success"] boolValue], @"Multipart reaction succeeds");
             check([message.associatedGUID isEqual:@"p:1/parent-guid"], @"Reaction retains the selected part reference");
@@ -180,7 +180,7 @@ int main(void) {
         NSDictionary *missing = handleSendReaction(3, @{
             @"chatGuid": @"iMessage;+;chat-test", @"selectedMessageGuid": @"parent-guid",
             @"reactionType": @"remove-like", @"partIndex": @3
-        });
+        }, nil);
         check(![missing[@"success"] boolValue] && dispatchedMessage == nil,
               @"An absent selected part must fail before sending");
         for (NSString *reference in @[@"parent-guid", @"p:1/parent-guid"]) {
@@ -190,7 +190,7 @@ int main(void) {
                     @"chatGuid": @"iMessage;+;chat-test", @"selectedMessageGuid": reference,
                     @"emoji": @"🎉", @"remove": remove,
                     @"partIndex": [reference hasPrefix:@"p:"] ? @0 : @1
-                });
+                }, nil);
                 IdentityMessage *message = dispatchedMessage;
                 NSString *body = remove.boolValue
                     ? @"Removed 🎉 from “second”" : @"Reacted 🎉 to “second”";
@@ -211,13 +211,13 @@ int main(void) {
         NSDictionary *missingEmoji = handleSendReaction(4, @{
             @"chatGuid": @"iMessage;+;chat-test", @"selectedMessageGuid": @"parent-guid",
             @"emoji": @"🎉", @"partIndex": @3
-        });
+        }, nil);
         check(![missingEmoji[@"success"] boolValue] && dispatchedMessage == nil,
               @"An emoji reaction to an absent part must fail before sending");
         NSDictionary *both = handleSendReaction(4, @{
             @"chatGuid": @"iMessage;+;chat-test", @"selectedMessageGuid": @"parent-guid",
             @"emoji": @"🎉", @"reactionType": @"like"
-        });
+        }, nil);
         check(![both[@"success"] boolValue] && dispatchedMessage == nil,
               @"An emoji and a classic kind together must fail before sending");
         for (NSString *target in @[@"group-test", @"identifier-only"]) {
@@ -225,7 +225,7 @@ int main(void) {
             dispatchedMessage = nil;
             NSDictionary *group = handleSendMessage(5, @{
                 @"chatGuid": target, @"message": @"group fixture"
-            });
+            }, nil);
             check([group[@"success"] boolValue] && dispatchedMessage != nil,
                   @"Bare group identifiers resolve without a database or a visible conversation");
             check([group[@"chatGuid"] isEqual:@"iMessage;+;chat-test"],
@@ -235,7 +235,7 @@ int main(void) {
             dispatchedMessage = nil;
             NSDictionary *missingChat = handleSendMessage(6, @{
                 @"chatGuid": target, @"message": @"must not send"
-            });
+            }, nil);
             check(![missingChat[@"success"] boolValue] && dispatchedMessage == nil,
                   @"Absent or explicitly different chats never dispatch");
             check([missingChat[@"delivery_disposition"] isEqual:@"not_started"],
@@ -268,7 +268,7 @@ int main(void) {
                 @{@"start": @3, @"length": @3, @"handle": @"+15555550123"},
                 @{@"start": @11, @"length": @3, @"handle": @"ben@example.com"}
             ]
-        });
+        }, nil);
         NSAttributedString *mentionedText = ((IdentityMessage *)dispatchedMessage).text;
         NSRange annRange = NSMakeRange(0, 0);
         NSRange benRange = NSMakeRange(0, 0);
@@ -303,7 +303,7 @@ int main(void) {
             NSDictionary *invalid = handleSendMessage(8, @{
                 @"chatGuid": @"iMessage;+;chat-test", @"message": @"hi Ann and Ben",
                 @"mentions": mentions
-            });
+            }, nil);
             check(![invalid[@"success"] boolValue] && dispatchedMessage == nil,
                   @"A mention that cannot be marked stops the send");
             check([invalid[@"delivery_disposition"] isEqual:@"not_started"],
@@ -339,7 +339,7 @@ int main(void) {
         omitGUID = YES;
         NSDictionary *withoutGUID = handleSendMessage(4, @{
             @"chatGuid": @"iMessage;+;chat-test", @"message": @"hello"
-        });
+        }, nil);
         check([withoutGUID[@"messageGuid"] isEqual:@""], @"An unavailable new GUID must never fall back to old history");
         fprintf(stdout, "Bridge message identity tests: %lu failure(s)\n", (unsigned long)failures);
         return failures ? 1 : 0;

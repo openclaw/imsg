@@ -92,7 +92,7 @@ int main(void) {
                 gHasEditMessageItem = mode == 1;
                 gHasEditMessage = mode == 2;
                 mutations = 0;
-                NSDictionary *result = handleEditMessage(1, params);
+                NSDictionary *result = handleEditMessage(1, params, nil);
                 check([result[@"success"] boolValue] == outgoing.boolValue,
                       @"Only the sent copy can be edited");
                 check(mutations == (outgoing.boolValue ? 1 : 0),
@@ -113,7 +113,7 @@ int main(void) {
         unknown.messageItem = [NSObject new];
         currentMessage = unknown;
         mutations = 0;
-        NSDictionary *unknownEdit = handleEditMessage(3, params);
+        NSDictionary *unknownEdit = handleEditMessage(3, params, nil);
         NSDictionary *unknownUnsend = handleUnsendMessage(4, params);
         check(![unknownEdit[@"success"] boolValue] && ![unknownUnsend[@"success"] boolValue],
               @"Unknown sender ownership fails closed");

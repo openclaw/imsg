@@ -13,6 +13,7 @@ static NSString *kOwnerLockFile = nil; // .imsg-bridge-owner.lock
 static NSString *kRpcDir = nil;       // .imsg-rpc/
 static NSString *kRpcInDir = nil;     // .imsg-rpc/in/
 static NSString *kRpcOutDir = nil;    // .imsg-rpc/out/
+static NSString *kRpcGuardDir = nil;  // .imsg-rpc/guard/
 static NSString *kEventsFile = nil;   // .imsg-events.jsonl
 static NSString *kEventsRotated = nil;// .imsg-events.jsonl.1
 
@@ -22,6 +23,8 @@ static NSString *kEventsRotated = nil;// .imsg-events.jsonl.1
 // gives us a stable channel that's readable from outside.
 static NSString *kDebugLogFile = nil; // .imsg-bridge.log
 static NSString *kDebugLogRotated = nil; // .imsg-bridge.log.1
+
+static NSString *kHelperInstanceId = nil;
 
 static NSTimer *fileWatchTimer = nil;
 static NSTimer *rpcInboxTimer = nil;
@@ -54,6 +57,7 @@ static void initFilePaths(void) {
         kRpcDir = [containerPath stringByAppendingPathComponent:@".imsg-rpc"];
         kRpcInDir = [kRpcDir stringByAppendingPathComponent:@"in"];
         kRpcOutDir = [kRpcDir stringByAppendingPathComponent:@"out"];
+        kRpcGuardDir = [kRpcDir stringByAppendingPathComponent:@"guard"];
         kEventsFile = [containerPath stringByAppendingPathComponent:@".imsg-events.jsonl"];
         kEventsRotated = [containerPath stringByAppendingPathComponent:@".imsg-events.jsonl.1"];
         kDebugLogFile = [containerPath stringByAppendingPathComponent:@".imsg-bridge.log"];
@@ -138,6 +142,7 @@ static BOOL pathHasSymlinkComponent(NSString *path) {
 
         struct stat st;
         if (lstat([cursor fileSystemRepresentation], &st) != 0) {
+            if (errno != ENOENT) return YES;
             continue;
         }
         if (S_ISLNK(st.st_mode)) {
@@ -145,6 +150,23 @@ static BOOL pathHasSymlinkComponent(NSString *path) {
         }
     }
     return NO;
+}
+
+typedef NS_ENUM(NSInteger, RPCDirectoryState) {
+    RPCDirectoryMissing,
+    RPCDirectoryUnsafe,
+    RPCDirectoryWrongMode,
+    RPCDirectorySecure,
+};
+
+static RPCDirectoryState rpcDirectoryState(NSString *path) {
+    if (!path.length || pathHasSymlinkComponent(path)) return RPCDirectoryUnsafe;
+    struct stat st;
+    if (lstat(path.fileSystemRepresentation, &st) != 0) {
+        return errno == ENOENT ? RPCDirectoryMissing : RPCDirectoryUnsafe;
+    }
+    if (!S_ISDIR(st.st_mode) || st.st_uid != getuid()) return RPCDirectoryUnsafe;
+    return (st.st_mode & 07777) == 0700 ? RPCDirectorySecure : RPCDirectoryWrongMode;
 }
 
 static BOOL ensureSecureDirectory(NSString *path, NSError **error) {
@@ -166,17 +188,14 @@ static BOOL ensureSecureDirectory(NSString *path, NSError **error) {
                    attributes:secureMode
                         error:error];
     if (!ok) return NO;
-    if (pathHasSymlinkComponent(path)) {
-        if (error) {
-            *error = [NSError errorWithDomain:@"imsg.bridge"
-                                         code:2
-                                     userInfo:@{
-                NSLocalizedDescriptionKey: @"RPC queue path traverses a symlink (post-mkdir)"
-            }];
-        }
-        return NO;
+    RPCDirectoryState state = rpcDirectoryState(path);
+    if ((state == RPCDirectorySecure || state == RPCDirectoryWrongMode)
+        && chmod(path.fileSystemRepresentation, 0700) == 0
+        && rpcDirectoryState(path) == RPCDirectorySecure) return YES;
+    if (error) {
+        *error = [NSError errorWithDomain:@"imsg.bridge" code:2 userInfo:@{
+            NSLocalizedDescriptionKey: @"RPC directory must be owned by this user with mode 0700"
+        }];
     }
-    chmod([path fileSystemRepresentation], 0700);
-    return YES;
+    return NO;
 }
-

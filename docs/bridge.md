@@ -225,6 +225,58 @@ systems retain the legacy deletion paths, which may remove the chat permanently.
 The response's `method` identifies the selector used; a failed Recently Deleted
 operation is reported without retrying through a permanent-removal path.
 
+### Guarded exact actions
+
+For callers that must never act on the wrong chat or act twice, the v2 queue
+also accepts seven guarded actions: `mark-chat-read-exact`,
+`mark-chat-unread-exact`, `delete-chat-recoverable-exact`,
+`delete-message-exact`, `tapback-exact`, `send-reply-exact` and
+`edit-message-exact`. They take the parameters of their ordinary counterparts
+plus:
+
+- `helperInstanceId`: the `helper_instance_id` from `status`. It changes
+  whenever the helper activates, so a request meant for an earlier helper is
+  refused.
+- `chatGuid`: the exact service-qualified GUID of an existing chat. Guarded
+  actions never resolve a handle or bare identifier and never create a chat.
+- `expectedParticipants`: the chat's exact participant handle IDs. Any
+  difference refuses the request.
+
+The envelope must contain the integer `"v": 2` for guarded actions. For every
+v2 request, the envelope `id` must match the filename stem in `in/<id>.json`.
+Guarded actions require a UUID and use that ID to locate the permit.
+
+Message-targeted actions require the target (`messageGuid`, or
+`selectedMessageGuid` for `tapback-exact` and `send-reply-exact`) to be stored
+in that chat. `send-reply-exact` requires a plain reply. It refuses `sendAt`,
+`richLinkPreview`, enabled `ddScan`, an unresolved thread, or a built message
+that does not carry the resolved thread identifier.
+`delete-chat-recoverable-exact` only moves the chat to Recently Deleted and
+never falls back to permanent removal.
+
+Check `guarded_actions` and `guarded_action_names` in `status` before publishing.
+The guard root and request directory must belong to the helper user, have
+exact mode `0700` and have no symlink components. The helper checks the root
+again on each status request and both directories before entry. An unsafe
+root makes `guarded_actions` false while ordinary v2 requests continue to work.
+
+Before publishing, create one `.imsg-rpc/guard/<id>/permit`. The caller can
+cancel by renaming `permit` to `revoked`. The helper renames `permit` to
+`entered`. Both use `renamex_np` with `RENAME_EXCL` in the same directory,
+so only one can win. Never recreate a permit or reuse an ID.
+
+The successful rename to `entered` determines the failure disposition. The
+helper syncs the directory before calling IMCore. On success, `data.method`
+and `data.helper_instance_id` identify the selector and helper. On failure,
+`delivery_disposition` is at the top level, along with `method` and
+`helper_instance_id` if this attempt entered.
+
+- `not_started` means the helper refused before entry and could rule out
+  prior entry. The helper leaves any remaining permit untouched.
+- `may_have_completed` covers failures after entry, including a directory
+  sync failure that prevents dispatch, replay of an entered ID, and inability
+  to inspect prior entry. Reconcile the outcome before attempting another action.
+
 ## Account and identity
 
 Inspect the active account, local history, and address capabilities:
@@ -294,6 +346,7 @@ The bridge uses a UUID-keyed request queue so concurrent CLI invocations cannot 
   .imsg-bridge-ready          PID lock set while injection is live
   .imsg-rpc/in/<uuid>.json    atomically published requests
   .imsg-rpc/out/<uuid>.json   per-request responses
+  .imsg-rpc/guard/<uuid>/     single-use permits for guarded actions
   .imsg-events.jsonl          inbound asynchronous events
 ```
 

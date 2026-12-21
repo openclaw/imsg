@@ -42,6 +42,10 @@ static void processV2InboxFile(NSString *uuid) {
         NSDictionary *response;
         if (!envelope || ![envelope isKindOfClass:[NSDictionary class]]) {
             response = errorResponseV2(uuid, @"Invalid JSON in request");
+        } else if (![envelope[@"id"] isKindOfClass:[NSString class]]
+                   || ![envelope[@"id"] isEqualToString:uuid]) {
+            response = errorResponseV2WithDisposition(uuid,
+                @"Request id does not match its queue file", guardRefusalDisposition(uuid));
         } else {
             response = processV2Envelope(envelope);
         }
@@ -134,6 +138,11 @@ static void startV2InboxWatcher(void) {
         NSLog(@"[imsg-bridge v2] Refusing insecure RPC queue path: %@",
               secureDirError.localizedDescription);
         return;
+    }
+    kGuardRootReady = ensureSecureDirectory(kRpcGuardDir, &secureDirError);
+    if (!kGuardRootReady) {
+        NSLog(@"[imsg-bridge v2] Guarded actions disabled, insecure guard path: %@",
+              secureDirError.localizedDescription);
     }
 
     NSLog(@"[imsg-bridge v2] Inbox: %@", kRpcInDir);

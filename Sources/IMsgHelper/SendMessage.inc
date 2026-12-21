@@ -1,4 +1,5 @@
-static NSDictionary *handleSendMessage(NSInteger requestId, NSDictionary *params) {
+static NSDictionary *handleSendMessage(NSInteger requestId, NSDictionary *params,
+                                       IMsgGuard *guard) {
     id chatGuidValue = params[@"chatGuid"];
     id messageValue = params[@"message"];
     id effectIdValue = params[@"effectId"];
@@ -83,7 +84,7 @@ static NSDictionary *handleSendMessage(NSInteger requestId, NSDictionary *params
             @"Rich links do not support send modifiers", @"not_started");
     }
 
-    IMChat *chat = resolveChatByGuid(chatGuid);
+    IMChat *chat = guard ? guard.chat : resolveChatByGuid(chatGuid);
     if (!chat) {
         return errorResponseWithDisposition(requestId,
             [NSString stringWithFormat:@"Chat not found: %@", chatGuid], @"not_started");
@@ -284,14 +285,34 @@ static NSDictionary *handleSendMessage(NSInteger requestId, NSDictionary *params
                             withObject:threadIdentifier];
         }
 
+        SEL guardedSendSel = NULL;
+        id guardedReceiver = nil;
+        if (guard) {
+            NSString *builtThread = safelyReadObjectSelector(imMessage, @selector(threadIdentifier));
+            if (!threadIdentifier.length || ![builtThread isKindOfClass:[NSString class]]
+                || ![builtThread isEqualToString:threadIdentifier]) {
+                return errorResponse(requestId, @"Built reply does not carry its thread; message was not sent");
+            }
+            guardedReceiver = threadedSendReceiver(chat, &guardedSendSel);
+            if (!guardedReceiver) return errorResponse(requestId, @"No send selector available");
+        }
+
         if (clientMessageGuid.length && !reserveTrackedMessageGuid(clientMessageGuid)) {
             return errorResponseWithDisposition(
                 requestId,
                 @"clientMessageGuid is already reserved by another tracked send",
                 @"not_started");
         }
+        BOOL deferredSend = gHasSendMessageReason && ddScan && !sendAt;
+        if (guard && !guardEnter(guard, NSStringFromSelector(guardedSendSel))) {
+            if (!guard.entered) releaseTrackedMessageGuid(clientMessageGuid);
+            return errorResponse(requestId, guard.error);
+        }
 
-        if (gHasSendMessageReason && ddScan && !sendAt) {
+        if (guard) {
+            sendThreadedMessage(chat, imMessage, threadIdentifier, parentItem,
+                                guardedReceiver, guardedSendSel);
+        } else if (deferredSend) {
             // Deferred-send path on macOS 13+: sleep 100ms, then call
             // `sendMessage:reason:` so the spam filter can run on the body.
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC),

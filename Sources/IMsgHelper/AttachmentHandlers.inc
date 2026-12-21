@@ -254,7 +254,7 @@ static NSDictionary *handleSendSticker(NSInteger requestId, NSDictionary *params
     id parentChatItem = nil;
     NSRange targetRange = NSMakeRange(0, 1);
     if (selectedMessageGuid.length) {
-        if (!stickerMessageBelongsToChat(chat, selectedMessageGuid)) {
+        if (!storedMessageBelongsToChat(chat, selectedMessageGuid)) {
             return notStartedResponse(requestId,
                 @"Sticker target does not belong to the selected chat");
         }

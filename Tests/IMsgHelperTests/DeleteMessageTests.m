@@ -145,7 +145,7 @@ static NSArray *parts(NSString *guid, NSUInteger count, Class partClass) {
 }
 
 static NSDictionary *deleteMessage(NSString *guid) {
-    return handleDeleteMessage(1, @{@"chatGuid": @"iMessage;-;+15551234567", @"messageGuid": guid});
+    return handleDeleteMessage(1, @{@"chatGuid": @"iMessage;-;+15551234567", @"messageGuid": guid}, nil);
 }
 
 static BOOL notStarted(NSDictionary *result) {

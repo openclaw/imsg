@@ -76,7 +76,7 @@ static void check(BOOL ok, NSString *message) {
 @end
 
 static void checkRefused(NSDictionary *params, NSString *error, NSString *message) {
-    NSDictionary *response = handleSendMessage(1, params);
+    NSDictionary *response = handleSendMessage(1, params, nil);
     check([response[@"success"] isEqual:@NO] &&
           [response[@"error"] isEqualToString:error] &&
           [response[@"delivery_disposition"] isEqualToString:@"not_started"],
@@ -102,7 +102,7 @@ int main(void) {
                        @"selectedMessageGuid": @"PARENT"},
                      @"Send Later supports text, formatting and a subject only",
                      @"a reply with Send Later is refused");
-        NSDictionary *badType = handleSendMessage(1, @{@"chatGuid": chat, @"sendAt": @"9am"});
+        NSDictionary *badType = handleSendMessage(1, @{@"chatGuid": chat, @"sendAt": @"9am"}, nil);
         check([badType[@"error"] isEqualToString:@"Invalid send-message parameter types"],
               @"sendAt must be a number of seconds since 1970");
 

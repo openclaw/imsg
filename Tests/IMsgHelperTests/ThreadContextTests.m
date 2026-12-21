@@ -120,7 +120,7 @@ static NSDictionary *sendReply(void) {
     return handleSendMessage(1, @{
         @"chatGuid": @"iMessage;+;context-test", @"message": @"reply",
         @"selectedMessageGuid": @"parent-guid"
-    });
+    }, nil);
 }
 int main(void) {
     @autoreleasepool {

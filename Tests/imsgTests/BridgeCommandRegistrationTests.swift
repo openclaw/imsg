@@ -32,7 +32,7 @@ func injectedHelperReportsAuthoritativeMultipartCapability() throws {
   let source = stripObjectiveCComments(try injectedHelperSource())
   let statusBody = try #require(bridgeFunctionBody(named: "handleStatus", in: source))
 
-  #expect(statusBody.contains(#"@"sendMultipart": @(chatSend)"#))
+  #expect(statusBody.contains(#"@"sendMultipart": statusBoolean(chatSend)"#))
 }
 
 @Test
@@ -296,7 +296,7 @@ func injectedHelperBroadcastsFailClosedNativePollVoteMetadata() throws {
   #expect(source.contains("send-poll-vote"))
   #expect(source.contains("send-poll-unvote"))
   #expect(source.contains("Poll vote payload exceeds 4096 bytes"))
-  #expect(source.contains(#"@"pollVoteMessage": @("#))
+  #expect(source.contains(#"@"pollVoteMessage": statusBoolean("#))
   #expect(sendVoteBody.contains("pollVoteMessageInitializerAvailable()"))
   #expect(!sendVoteBody.contains("pollPayloadMessageInitializerAvailable()"))
   #expect(source.contains("archivePollMutationEnvelope"))
@@ -476,7 +476,7 @@ func injectedHelperWiresExtensionBalloonSend() throws {
   let status = try #require(bridgeFunctionBody(named: "handleStatus", in: source))
 
   #expect(source.contains(#"[action isEqualToString:@"send-balloon"]) return handleSendBalloon("#))
-  let entry = try #require(status.range(of: #"@"extensionBalloonMessage": @("#))
+  let entry = try #require(status.range(of: #"@"extensionBalloonMessage": statusBoolean("#))
   let flag = status[entry.upperBound...].prefix(250)
   #expect(flag.contains("pollPayloadMessageInitializerAvailable()"))
   #expect(flag.contains("pollVoteMessageInitializerAvailable()"))

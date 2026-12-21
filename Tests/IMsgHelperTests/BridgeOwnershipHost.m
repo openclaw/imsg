@@ -14,6 +14,7 @@ int main(int argc, const char *argv[]) {
         kRpcDir = [home stringByAppendingPathComponent:@".imsg-rpc"];
         kRpcInDir = [kRpcDir stringByAppendingPathComponent:@"in"];
         kRpcOutDir = [kRpcDir stringByAppendingPathComponent:@"out"];
+        kRpcGuardDir = [kRpcDir stringByAppendingPathComponent:@"guard"];
         kEventsFile = [home stringByAppendingPathComponent:@".imsg-events.jsonl"];
         kEventsRotated = [home stringByAppendingPathComponent:@".imsg-events.jsonl.1"];
         kDebugLogFile = [home stringByAppendingPathComponent:@".imsg-bridge.log"];

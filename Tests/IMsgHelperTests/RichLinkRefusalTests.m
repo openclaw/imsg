@@ -94,15 +94,15 @@ int main(void) {
         checkNotStarted(
             handleSendMessage(1, richLinkParams(@{
                 @"clientMessageGuid": @"A093F4F2-D812-4CA2-A2A3-575C114512BA"
-            })),
+            }), nil),
             @"Caller-owned message GUIDs support text messages only",
             @"A rich link with a caller GUID was not started");
         checkNotStarted(
-            handleSendMessage(2, richLinkParams(@{@"effectId": @"com.apple.messages.effect.Echo"})),
+            handleSendMessage(2, richLinkParams(@{@"effectId": @"com.apple.messages.effect.Echo"}), nil),
             @"Rich links do not support send modifiers",
             @"A rich link with a send modifier was not started");
         checkNotStarted(
-            handleSendMessage(3, richLinkParams(@{})),
+            handleSendMessage(3, richLinkParams(@{}), nil),
             @"Rich links require an iMessage chat",
             @"A rich link on a live SMS chat was not started");
 

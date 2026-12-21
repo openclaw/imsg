@@ -41,7 +41,7 @@ static NSString *extensionBalloonBundleID(id item) {
 static NSString *extensionBalloonReplaceTargetError(IMChat *chat,
                                                      NSString *replaceGuid,
                                                      NSString *balloonID) {
-    if (!stickerMessageBelongsToChat(chat, replaceGuid)) {
+    if (!storedMessageBelongsToChat(chat, replaceGuid)) {
         return [NSString stringWithFormat:@"replaceMessageGuid is not in this chat: %@", replaceGuid];
     }
     id item = findMessageItem(chat, replaceGuid);
