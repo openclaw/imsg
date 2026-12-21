@@ -9,7 +9,6 @@ import Testing
     var script = ""
     try MessageSender(runner: { source, _ in script = source }).send(
       MessageSendOptions(recipient: "fixture@example.com", text: "fixture"))
-    // Return before the Messages block: exercise only the production formatter.
     script = script.replacingOccurrences(
       of: "on run argv", with: "on run argv\nreturn my asciiNumber(\(number))")
     let process = Process()
