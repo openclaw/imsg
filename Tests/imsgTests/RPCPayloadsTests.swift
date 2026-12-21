@@ -265,10 +265,6 @@ func messagePayloadOmitsReplyParentWhenAbsent() throws {
     reactions: []
   )
 
-  // JSONSerialization preserves Codable `nil` as a missing key (the bridging
-  // omits NSNull entries from `Encodable?` properties). Treat both
-  // "missing key" and "NSNull" as absent so the assertion stays robust to
-  // SQLite.swift / Foundation behaviour changes.
   let replyText = payload["reply_to_text"]
   let replySender = payload["reply_to_sender"]
   #expect(replyText == nil || replyText is NSNull)
