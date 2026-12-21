@@ -29,7 +29,6 @@ static NSDate *lastSync;
 }
 @end
 
-// macOS releases that can report sync state but expose no user-initiated sync.
 @interface StatusOnlyHooks : NSObject
 @end
 @implementation StatusOnlyHooks
