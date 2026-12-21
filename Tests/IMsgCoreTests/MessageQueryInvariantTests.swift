@@ -21,7 +21,6 @@ func messageQueriesKeepOnePhysicalRowAcrossChatMemberships() throws {
 
   let forward = try store.messagesAfter(afterRowID: 0, chatID: nil, limit: 10)
   #expect(forward.map(\.rowID) == [1, 3])
-  // Stop before page enrichment on broken code, where duplicate row IDs trap in Dictionary.
   try #require(Set(forward.map(\.rowID)).count == forward.count)
   #expect(forward.map(\.chatID) == [1, 1])
   #expect(
