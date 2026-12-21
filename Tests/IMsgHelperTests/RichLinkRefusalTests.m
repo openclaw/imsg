@@ -53,7 +53,7 @@ static void checkNotStarted(NSDictionary *response, NSString *error, NSString *m
  messageSummaryInfo:(NSDictionary *)summary {
     fputs("FAIL: refused rich link reached the message initializer\n", stderr);
     failures++;
-    return nil;
+    return self;
 }
 @end
 
