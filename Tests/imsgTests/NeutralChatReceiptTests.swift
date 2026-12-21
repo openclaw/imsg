@@ -26,13 +26,11 @@ func neutralReceiptMatchesEffectiveService(service: MessageService, explicitChat
   let options = MessageSendOptions(recipient: "+123", text: "nonce", service: service)
   let chatID: Int64? = explicitChat ? 1 : nil
 
-  // An opposite-service receipt exists while the intended send is still missing.
   try insertNeutralReceipt(store, id: 90, service: opposite, date: now)
   #expect(
     try SentMessageVerifier.resolveSentMessageCandidate(
       store: store, options: options, chatID: chatID, since: now.addingTimeInterval(-2)) == nil)
 
-  // A newer, same-text, opposite-service row must not hide the intended receipt.
   try insertNeutralReceipt(store, id: 91, service: wanted, date: now.addingTimeInterval(-1))
   let receipt = try #require(
     try SentMessageVerifier.resolveSentMessageCandidate(
