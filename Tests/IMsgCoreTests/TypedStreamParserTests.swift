@@ -3,7 +3,6 @@ import Testing
 
 @testable import IMsgCore
 
-// Messages stores the legacy NSArchiver format; use its writer as the fixture oracle.
 func archivedAttributedBody(_ text: String) -> Data {
   NSArchiver.archivedData(withRootObject: NSAttributedString(string: text))
 }
