@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- CI: wait seven days before Dependabot proposes routine GitHub Actions updates.
+
 ## 0.22.1 - 2026-12-21
 
 **Highlights:** Recover deleted direct chats safely when the service has a single account, restore group leave and Name & Photo on macOS 26, and patch Node.js in the build tools for CVE-2026-143945.
