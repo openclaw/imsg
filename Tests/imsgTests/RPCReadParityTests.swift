@@ -32,7 +32,6 @@ func rpcChatsGetReturnsMetadataWithoutMessagesOrMutations(isGroup: Bool) async t
   let store =
     try isGroup
     ? CommandTestDatabase.makeStoreForRPC() : CommandTestDatabase.makeStoreForRPCDirectChat()
-  // Neither chat listing nor message reads can work against this metadata-only fixture.
   try store.withConnection { db in
     try db.execute("DROP TABLE message; DROP TABLE chat_message_join;")
   }
