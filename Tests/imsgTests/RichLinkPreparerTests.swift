@@ -35,7 +35,6 @@ func richLinkPreparerRejectsUnsafeURLs() async {
       _ = try await RichLinkPreparer.prepare(rawURL, loadMetadata: { _ in nil })
       Issue.record("expected URL rejection for \(rawURL.prefix(40))")
     } catch is RichLinkPreparationError {
-      // Expected.
     } catch {
       Issue.record("unexpected error: \(error)")
     }
@@ -145,7 +144,6 @@ func richLinkPreparerCancellationDoesNotWaitForCancellationIgnoringLoader() asyn
   let task = Task {
     try await RichLinkPreparer.prepare(
       "https://example.com",
-      // Outlast the test limit so the deadline cannot hide broken cancellation.
       timeout: .seconds(120),
       loadMetadata: { _ in
         return await withCheckedContinuation { pending in
@@ -170,11 +168,9 @@ func richLinkPreparerCancellationDoesNotWaitForCancellationIgnoringLoader() asyn
     _ = try await task.value
     Issue.record("expected cancellation")
   } catch is CancellationError {
-    // Expected.
   } catch {
     Issue.record("unexpected error: \(error)")
   }
-  // Cancellation must return while the cancellation-ignoring loader is suspended.
   let pendingLoader = continuation.withValue { pending in
     defer { pending = nil }
     return pending
@@ -204,7 +200,6 @@ func richLinkPreparerPropagatesCancellationDuringImageStaging() async throws {
     _ = try await task.value
     Issue.record("expected cancellation after image staging")
   } catch is CancellationError {
-    // Expected.
   } catch {
     Issue.record("unexpected error: \(error)")
   }

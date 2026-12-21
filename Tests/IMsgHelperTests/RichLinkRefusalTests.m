@@ -34,8 +34,6 @@ static void checkNotStarted(NSDictionary *response, NSString *error, NSString *m
     failures++;
 }
 
-// Caller-owned GUIDs need a message initializer that can carry the GUID.
-// The refusal itself returns before any message is built.
 @interface RichLinkRefusalMessage : NSObject
 @end
 @implementation RichLinkRefusalMessage
@@ -45,6 +43,17 @@ static void checkNotStarted(NSDictionary *response, NSString *error, NSString *m
             subject:(id)subject balloonBundleID:(id)balloon payloadData:(id)data
  expressiveSendStyleID:(id)effect {
     return [super init];
+}
+- (id)initWithSender:(id)sender time:(NSDate *)time text:(NSAttributedString *)text
+     messageSubject:(id)messageSubject fileTransferGUIDs:(NSArray *)transfers
+              flags:(unsigned long long)flags error:(id)error guid:(NSString *)guid
+            subject:(id)subject balloonBundleID:(id)balloon payloadData:(id)data
+ expressiveSendStyleID:(id)effect threadIdentifier:(NSString *)threadIdentifier
+       scheduleType:(unsigned long long)scheduleType scheduleState:(unsigned long long)scheduleState
+ messageSummaryInfo:(NSDictionary *)summary {
+    fputs("FAIL: refused rich link reached the message initializer\n", stderr);
+    failures++;
+    return self;
 }
 @end
 
@@ -89,8 +98,6 @@ static NSDictionary *richLinkParams(NSDictionary *overrides) {
 
 int main(void) {
     @autoreleasepool {
-        // These refusals happen before a rich link is built or sent.
-        // The response has to say nothing started, or a retry looks unsafe.
         checkNotStarted(
             handleSendMessage(1, richLinkParams(@{
                 @"clientMessageGuid": @"A093F4F2-D812-4CA2-A2A3-575C114512BA"
