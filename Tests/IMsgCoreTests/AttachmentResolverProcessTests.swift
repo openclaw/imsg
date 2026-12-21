@@ -10,8 +10,6 @@ func attachmentResolverConversionTimesOutOnHungConverter() throws {
   try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
   defer { try? FileManager.default.removeItem(at: dir) }
 
-  // `exec` replaces the shell with sleep so the Process PID is the sleeper
-  // itself (no orphan child after we kill the converter PID).
   let hung = dir.appendingPathComponent("ffmpeg")
   try """
   #!/bin/sh

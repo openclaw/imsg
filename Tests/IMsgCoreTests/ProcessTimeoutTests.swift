@@ -10,8 +10,6 @@ func processTimeoutKillsHungProcess() throws {
   try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
   defer { try? FileManager.default.removeItem(at: dir) }
 
-  // `exec` replaces the shell with sleep so the Process PID is the sleeper
-  // itself (no orphan child after we kill the converter PID).
   let hung = dir.appendingPathComponent("sleeper")
   try """
   #!/bin/sh
@@ -95,8 +93,6 @@ func processTimeoutKillsDescendantsAfterLeaderExits() throws {
 
 @Test
 func processTimeoutReapsHungOsascript() throws {
-  // Same launch shape as MessageSender.runOsascript / ReactCommand.runAppleScript:
-  // /usr/bin/osascript -l AppleScript - with source on stdin.
   let process = Process()
   process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
   process.arguments = ["-l", "AppleScript", "-"]
