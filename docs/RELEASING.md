@@ -28,9 +28,18 @@ The first five are required before the workflow can create a release tag. The pr
 
 ## Dispatch and verification
 
-Dispatch only after the release-preparation PR is merged and current `main` CI is green. Run from the repository root so the requested version comes from the canonical source:
+After merging the release preparation PR, check the exact commit from a clean checkout of `main` in the repository root. The release workflow also checks other workflows on that commit, including Pages and earlier manual runs.
 
-If GitHub does not create a push CI run for the merge commit, dispatch the same CI workflow manually, then verify that its head SHA matches current `main` and both macOS and Linux jobs pass. The release preflight accepts this independent `workflow_dispatch` evidence for the frozen commit:
+```bash
+git pull --ff-only origin main
+sha=$(git rev-parse origin/main)
+gh api "repos/openclaw/imsg/commits/$sha/check-runs?filter=latest&per_page=100" \
+  --jq '.check_runs[] | [.name, .status, .conclusion, .details_url] | @tsv'
+```
+
+Confirm that local `HEAD` matches `$sha`. Wait for `macos` and `linux-read-core` to succeed and for `Deploy docs` to succeed when present. Validation uses GitHub’s `latest` filter across check suites. If the response fills a page, inspect subsequent pages with `&page=2`, and so on. Checks from `push`, `pull_request`, and `workflow_dispatch`, plus any check whose event GitHub cannot identify, must be `completed` with a conclusion of `success`, `skipped`, or `neutral`. The latest commit status for each context must also be successful.
+
+If the merge produced no push CI run, dispatch CI and verify the same SHA again.
 
 ```bash
 gh workflow run ci.yml --repo openclaw/imsg --ref main
@@ -41,6 +50,10 @@ Once that exact commit is green, run the release preflight. Dry runs are the def
 ```bash
 gh workflow run release.yml --repo openclaw/imsg --ref main -f "version=$(cut -d= -f2 version.env)" -f dry_run=true
 ```
+
+If a dry run fails, diagnose the failure before retrying. For a transient failure, such as pending CI or a temporary notarization outage, wait for the underlying condition to clear. Verify the original SHA and inputs, confirm `dry_run=true`, and rerun only the failed jobs of that same dry run. Validation excludes its own run ID. A second dispatch on the same commit sees the first failure as a separate check. If a source fix is needed, land it through review and repeat verification on the new commit.
+
+If two failed runs already block each other, stop retrying that SHA. Wait for the next reviewed change to land on `main`, verify all checks on the new commit, and run a fresh dry run there. Only sign the tag after that dry run succeeds on the exact commit to be tagged.
 
 Require that exact run to succeed. Create, verify, and push an SSH-signed annotated version tag for that exact commit using the approved release signing key. The shared workflow reuses the immutable annotated tag and checks its target. Then dispatch publication from the same unchanged `main` commit:
 
