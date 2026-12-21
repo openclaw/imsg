@@ -4,7 +4,6 @@ import SQLite
 import Testing
 
 @testable import IMsgCore
-@testable import IMsgRPC
 @testable import imsg
 
 private func singleMessageStreamProvider(
@@ -45,7 +44,7 @@ func watchCommandRejectsInvalidDebounce() async {
 }
 
 @Test
-func watchCommandRunsWithStubStream() async throws {
+func watchCommandDisplaysAttachmentCountWithoutLoadingMetadata() async throws {
   let values = ParsedValues(
     positional: [],
     options: ["db": ["/tmp/unused"], "debounce": ["1ms"]],
@@ -70,7 +69,7 @@ func watchCommandRunsWithStubStream() async throws {
     handleID: nil,
     attachmentsCount: 2
   )
-  _ = try await StdoutCapture.capture {
+  let (output, _) = try await StdoutCapture.capture {
     try await WatchCommand.run(
       values: values,
       runtime: runtime,
@@ -79,6 +78,7 @@ func watchCommandRunsWithStubStream() async throws {
       streamProvider: singleMessageStreamProvider(message)
     )
   }
+  #expect(output.contains("[recv] +123: hello\n  (2 attachments)\n"))
 }
 
 @Test(.timeLimit(.minutes(1)))

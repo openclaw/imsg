@@ -3,7 +3,6 @@ import Foundation
 import Testing
 
 @testable import IMsgCore
-@testable import IMsgRPC
 @testable import imsg
 
 private enum WatchCommandBridgeTestError: Error {
@@ -50,34 +49,26 @@ private actor GatedWatchMessageSequence {
 
 private actor WatchCommandTailerRelay {
   private let delivered: WatchCommandBridgeGate
-  private var pending: IMsgEventTailer.Event?
-  private var waiter: CheckedContinuation<IMsgEventTailer.Event?, Never>?
   private var emitted = false
 
   init(delivered: WatchCommandBridgeGate) {
     self.delivered = delivered
   }
 
-  func offer(_ event: IMsgEventTailer.Event) {
-    if let waiter {
-      self.waiter = nil
-      waiter.resume(returning: event)
-    } else {
-      pending = event
+  func next(from tailer: IMsgEventTailer) async -> IMsgEventTailer.Event? {
+    if !emitted {
+      emitted = true
+      do {
+        for try await event in tailer.events() {
+          return event
+        }
+        Issue.record("Bridge log ended before the fixture event")
+      } catch {
+        Issue.record(error)
+      }
     }
-  }
-
-  func next() async -> IMsgEventTailer.Event? {
-    guard !emitted else {
-      await delivered.release()
-      return nil
-    }
-    emitted = true
-    if let pending {
-      self.pending = nil
-      return pending
-    }
-    return await withCheckedContinuation { waiter = $0 }
+    await delivered.release()
+    return nil
   }
 }
 
@@ -236,7 +227,7 @@ func watchCommandKeepsDatabaseStreamRunningAfterBridgeError() async throws {
   #expect(output.contains(messages[1].text))
 }
 
-@Test
+@Test(.timeLimit(.minutes(1)))
 func watchCommandCreatesMissingBridgeLogAndReceivesLateEvent() async throws {
   let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
   try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
@@ -266,15 +257,9 @@ func watchCommandCreatesMissingBridgeLogAndReceivesLateEvent() async throws {
             path: path,
             createIfMissing: true,
             didStart: { Task { await started.release() } },
-            didStop: {})
+            didStop: { Task { await started.release() } })
           let relay = WatchCommandTailerRelay(delivered: delivered)
-          Task {
-            for try await event in tailer.events() {
-              await relay.offer(event)
-              break
-            }
-          }
-          return AsyncThrowingStream(unfolding: { await relay.next() })
+          return AsyncThrowingStream(unfolding: { await relay.next(from: tailer) })
         }
       )
     }

@@ -40,10 +40,7 @@ extension RPCServer {
       limit = 100
     }
 
-    let includeEditHistory = try params.boolean("include_edit_history") ?? false
-    let includeAttachments = try params.boolean("attachments") ?? false
-    let attachmentOptions = AttachmentQueryOptions(
-      convertUnsupported: try params.boolean("convert_attachments") ?? false)
+    let options = try RPCMessageOptions(params)
     let database = try await databaseResources.require()
     let store = database.store
     let page = try store.messagesAfterPage(
@@ -52,23 +49,7 @@ extension RPCServer {
       limit: limit,
       includeReactions: try params.boolean("include_reactions") ?? false
     )
-    let reactionsByMessageID = try store.reactions(for: page.messages)
-    var payloads: [[String: Any]] = []
-    payloads.reserveCapacity(page.messages.count)
-    for message in page.messages {
-      payloads.append(
-        try buildMessagePayload(
-          store: store,
-          message: message,
-          includeAttachments: includeAttachments,
-          includeReactions: true,
-          includeEditHistory: includeEditHistory,
-          prefetchedReactions: reactionsByMessageID[message.rowID] ?? [],
-          attachmentOptions: attachmentOptions,
-          contactResolver: contactResolver
-        ))
-    }
-
+    let payloads = try options.payloads(for: page.messages, store: store, contacts: contactResolver)
     respond(
       id: id,
       result: [

@@ -339,6 +339,44 @@ actor SubscriptionStartGate {
 }
 
 extension RPCServer {
+  func startSubscription(
+    id: Any?,
+    result: [String: Any],
+    consume: sending @escaping (Int) async -> Void
+  ) async throws {
+    let reservation: SubscriptionStore.Reservation
+    switch await subscriptions.reserve() {
+    case .reserved(let value):
+      reservation = value
+    case .closed:
+      throw RPCError.serverBusy("server is shutting down")
+    case .limitReached:
+      throw RPCError.serverBusy("subscription limit exceeded")
+    }
+
+    let gate = SubscriptionStartGate()
+    let task = Task { [subscriptions] in
+      if await gate.wait(), !Task.isCancelled {
+        await consume(reservation.id)
+      }
+      await subscriptions.complete(reservation)
+    }
+    let activation = await subscriptions.activate(task, reservation: reservation)
+    guard activation == .activated else {
+      await gate.open(false)
+      task.cancel()
+      await task.value
+      throw RPCError.serverBusy(
+        activation == .closed
+          ? "server is shutting down" : "subscription was cancelled before activation")
+    }
+
+    var response = result
+    response["subscription"] = reservation.id
+    respond(id: id, result: response)
+    await gate.open(true)
+  }
+
   func sendViaBridge(
     chatGUID: String,
     text: String,

@@ -60,23 +60,6 @@ static IMChat *resolveChatByGuid(NSString *chatGuid) {
     return nil;
 }
 
-/// Resolve a chat by EITHER chatGuid (preferred) OR a free-form handle
-/// (legacy path that walks `findChat`). Used to keep existing callers working.
-static id resolveChatFlexible(NSDictionary *params) {
-    NSString *chatGuid = params[@"chatGuid"];
-    if ([chatGuid isKindOfClass:[NSString class]] && chatGuid.length) {
-        IMChat *chat = resolveChatByGuid(chatGuid);
-        if (chat) return chat;
-    }
-    NSString *handle = params[@"handle"];
-    if ([handle isKindOfClass:[NSString class]] && handle.length) {
-        return findChat(handle);
-    }
-    return nil;
-}
-
-#pragma mark - AttributedBody Helpers
-
 /// Decode a base64 NSKeyedArchiver blob into an NSAttributedString. Returns
 /// nil on any decoding failure.
 static NSAttributedString *attributedBodyFromBase64(NSString *b64) {
