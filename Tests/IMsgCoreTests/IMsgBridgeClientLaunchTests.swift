@@ -40,16 +40,11 @@ extension IMsgBridgeClientQueueTests {
     let firstLauncher = makeLauncher()
     let secondLauncher = makeLauncher()
 
-    // Readiness gate: the stale helper answers the ping until the first
-    // replacement finishes, after which the relaunched helper is ready and
-    // reports the current version.
     state.stageStaleHelper()
 
     let first = Task.detached {
       try await firstLauncher.ensureRunning(expectedHelperVersion: state.currentVersion)
     }
-    // Hold the first launcher inside its locked launch so the second observes
-    // the same stale version and queues behind the coordinator.
     await state.launchStarted.wait()
     let second = Task.detached {
       state.secondTaskScheduled.signal()

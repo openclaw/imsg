@@ -62,8 +62,6 @@ final class BridgeClientHarness: @unchecked Sendable {
   }
 }
 
-/// Launch state for version-aware replacement tests: models a running helper
-/// that answers pings with a stale version until replaced.
 final class VersionedLaunchState: @unchecked Sendable {
   let currentVersion = "test-current"
   let launchStarted = AsyncTestSignal()
