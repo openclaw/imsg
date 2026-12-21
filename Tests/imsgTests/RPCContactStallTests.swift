@@ -105,14 +105,12 @@ import Testing
     #expect(output.errors.isEmpty)
     #expect(output.notifications.allSatisfy { $0["method"] as? String == "message" })
 
-    // Cleanup also lets this regression fail without leaving a blocked subscription behind.
     source.unblock()
     await control.value
     await server.subscriptions.cancelAll()
   }
 
   private func waitForContactStallProof(_ predicate: () -> Bool) async throws {
-    // Allow watcher startup on loaded CI runners; the contract is progress while Contacts stays blocked.
     let deadline = ContinuousClock.now.advanced(by: .seconds(15))
     while !predicate(), ContinuousClock.now < deadline {
       try await Task.sleep(for: .milliseconds(10))
