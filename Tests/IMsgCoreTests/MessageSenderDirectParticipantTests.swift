@@ -4,8 +4,6 @@ import Testing
 @testable import IMsgCore
 
 #if os(macOS)
-  // Execute the production AppleScript control flow, replacing only Messages
-  // operations so the regression tests never dispatch a real message.
   private func runDirectChatScript(
     lookupError: Int = -1728,
     sendError: Int = 0,

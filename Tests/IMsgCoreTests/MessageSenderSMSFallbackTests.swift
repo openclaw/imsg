@@ -12,7 +12,6 @@ import Testing
     var firstFailure: DeliveryDisposition?
 
     func run(_ source: String, _ arguments: [String]) throws {
-      // arguments[2] is the service rawValue.
       let service = arguments[2]
       services.append(service)
       useChatFlags.append(arguments[6])
