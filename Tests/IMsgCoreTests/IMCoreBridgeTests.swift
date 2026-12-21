@@ -5,10 +5,7 @@ import Testing
 
 @Test
 func imCoreBridgeIsNotAvailableWithoutDylib() {
-  // In the test environment there's no dylib built, so isAvailable should be false
-  // unless one happens to exist at a search path. We test the shared instance exists.
   let bridge = IMCoreBridge.shared
-  // Just verify the API exists and doesn't crash
   _ = bridge.isAvailable
 }
 
@@ -30,10 +27,7 @@ func messagesLauncherSharedInstanceExists() {
 @Test
 func messagesLauncherIsNotReadyWithoutInjection() {
   let launcher = MessagesLauncher.shared
-  // Without actually launching Messages.app with injection, this should return false
-  // (unless Messages happens to be running with our dylib, which is unlikely in CI)
   _ = launcher.isInjectedAndReady()
-  // Just verify it doesn't crash
 }
 
 @Test
@@ -118,7 +112,6 @@ func socketTimeoutKeepsPayloadFreePublicConstruction() {
   #expect(classify(viaFullyQualified) == "timeout")
   #expect(classify(inCollection[0]) == "timeout")
 
-  // `throw` / `catch` is the other shape external callers rely on.
   func thrower() throws { throw MessagesLauncherError.socketTimeout }
   #expect(throws: MessagesLauncherError.self) { try thrower() }
 }
