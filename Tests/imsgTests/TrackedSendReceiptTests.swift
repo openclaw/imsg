@@ -15,7 +15,6 @@ func trackedSendDoesNotTrustAnUnpersistedAcknowledgement() async throws {
     store: store, verbose: false, output: output,
     invokeBridge: { action, _ in
       if action == .status { return ["selectors": ["clientMessageGuidReservation": true]] }
-      // Messages has rewritten the identity; its acknowledgement still repeats the request.
       return ["messageGuid": guid, "chatGuid": "iMessage;-;+123", "service": "iMessage"]
     }, isBridgeReady: { true })
   await server.handleLineForTesting(
