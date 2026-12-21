@@ -94,7 +94,6 @@ func cliAudioPreparationFailureNeverDispatchesOrFallsBack() async {
 
 @Test
 func cliPreparedAudioNeverFallsBackAfterBridgeNotStarted() async {
-  // No reply target: this isolates the audio-only fallback fence.
   let values = ParsedValues(
     positional: [],
     options: ["chat": ["iMessage;-;+15551234567"], "file": ["/tmp/voice.mp3"]],
@@ -120,7 +119,6 @@ func cliPreparedAudioNeverFallsBackAfterBridgeNotStarted() async {
     }
     Issue.record("expected bridge failure")
   } catch is BridgeOutput.EmittedError {
-    // The audio flag preserves the existing no-fallback policy.
   } catch {
     Issue.record("unexpected error: \(error)")
   }
