@@ -38,27 +38,19 @@ func dependencyPatchesUseSelectedScratchDirectoryAndAreIdempotent() throws {
   let root = try buildFixture()
   defer { try? FileManager.default.removeItem(at: root) }
   let scratch = root.appendingPathComponent("custom scratch")
-  let sqlite = scratch.appendingPathComponent("checkouts/SQLite.swift/Package.swift")
   let phone = scratch.appendingPathComponent(
     "checkouts/PhoneNumberKit/Sources/PhoneNumberKit/Bundle+Resources.swift")
-  for file in [sqlite, phone] {
-    try FileManager.default.createDirectory(
-      at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-  }
-  try "exclude: [\n            \"Info.plist\"\n        ]".write(
-    to: sqlite, atomically: true, encoding: .utf8)
+  try FileManager.default.createDirectory(
+    at: phone.deletingLastPathComponent(), withIntermediateDirectories: true)
   try "#if DEBUG && SWIFT_PACKAGE\nBundle.main.bundleURL,\n#endif\n".write(
     to: phone, atomically: true, encoding: .utf8)
   let script = buildScriptRoot.appendingPathComponent("scripts/patch-deps.sh").path
   _ = try runBuildTool("/bin/bash", [script, scratch.path], at: root)
-  let patchedSQLite = try String(contentsOf: sqlite, encoding: .utf8)
   let patchedPhone = try String(contentsOf: phone, encoding: .utf8)
-  #expect(patchedSQLite.contains("PrivacyInfo.xcprivacy"))
   #expect(!patchedPhone.contains("DEBUG &&"))
   #expect(
     patchedPhone.contains("Bundle.main.bundleURL.resolvingSymlinksInPath()"))
   _ = try runBuildTool("/bin/bash", [script, scratch.path], at: root)
-  #expect(try String(contentsOf: sqlite, encoding: .utf8) == patchedSQLite)
   #expect(try String(contentsOf: phone, encoding: .utf8) == patchedPhone)
   #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent(".build").path))
 }

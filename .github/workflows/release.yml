@@ -91,8 +91,8 @@ jobs:
       contents: write
       pull-requests: write
       statuses: read
-    # v1.11.8; preserve the immutable workflow revision.
-    uses: openclaw/release-workflows/.github/workflows/release-swift-cli.yml@fc49859568b3781af7663bee48c003fd987dc08b
+    # v1.13.1; preserve the immutable workflow revision.
+    uses: openclaw/release-workflows/.github/workflows/release-swift-cli.yml@99313604435007b1bf10d809cf997a12458001e5
     with:
       version: ${{ inputs.version }}
       dry_run: ${{ inputs.dry_run }}
@@ -108,7 +108,7 @@ jobs:
       helper-identifier: com.steipete.imsg.bridge-helper
       macos-archive-name: imsg-macos.zip
       linux-archive-name: imsg-linux-x86_64.tar.gz
-      swift-linux-image: swift:6.4.1-noble@sha256:6304481cf2717966b7ba175162e397ea2f2cc3161909f2b2a5cf40036079a0f7
+      swift-linux-image: swift:6.4.4-noble@sha256:bebbd782deedca01bba833c13bc9c59fdedfe021d6ef297d257e2ea316998a64
       ci-check-events: '["push","pull_request","workflow_dispatch"]'
     secrets:
       MACOS_SIGNING_P12: ${{ secrets.MACOS_SIGNING_P12 }}
