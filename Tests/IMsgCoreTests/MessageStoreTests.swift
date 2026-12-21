@@ -109,7 +109,6 @@ func messagesByChatAppliesDateFilterBeforeLimit() throws {
   let target = all.first { $0.rowID == 2 }
   #expect(target != nil)
 
-  // Build a tight window around message 2's date so the filter matches it but not the newest message.
   guard let target else { return }
   let filter = MessageFilter(
     startDate: target.date.addingTimeInterval(-1),
@@ -124,7 +123,6 @@ func messagesByChatAppliesDateFilterBeforeLimit() throws {
 func messagesByChatAppliesParticipantFilterBeforeLimit() throws {
   let store = try TestDatabase.makeStore()
 
-  // Insert a newer "from me" message so limit=1 would pick it unless filtering happens in SQL.
   try store.withConnection { db in
     try db.run(
       """
