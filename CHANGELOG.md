@@ -2,14 +2,25 @@
 
 ## Unreleased
 
-- Development: use the small AWS Crabbox class and automatic root disk sizing for routine checks.
+## 0.22.1 - 2026-12-21
+
+**Highlights:** Recover deleted direct chats safely when the service has a single account, restore group leave and Name & Photo on macOS 26, and patch Node.js in the build tools for CVE-2026-143945.
+
+- Recover deleted direct chats without a stored account only through the service's sole account, retain that account for receipt verification, and refuse ambiguous recovery before SMS fallback. Fixes #426; thanks @jacketlabs (#427).
+
+- Support current group-leave selectors and the macOS 26 Name & Photo avatar initializer, while refusing non-leavable chats and unknown avatar APIs. Thanks @niXta1 (#429).
 
 - Read long bridge events without repeatedly scanning the unfinished line in watch and RPC subscriptions.
+
 - Shrink Linux release downloads by stripping debug data from the archived executable. Local builds retain their debug information.
-- Recover deleted direct chats without a stored account only through the service's sole account, retain that account for receipt verification, and refuse ambiguous recovery before SMS fallback. Fixes #426; thanks @jacketlabs (#427).
-- Support current group-leave selectors and the macOS 26 Name & Photo avatar initializer, while refusing non-leavable chats and unknown avatar APIs. Thanks @niXta1 (#429).
+
 - Update phone number metadata with PhoneNumberKit 5.1.0 and use SQLite.swift 0.18.0 with SQLite 3.54.0 on Linux.
+
 - Refresh the docs and CI runtime to Node 26.15.1, setup-node to 7.2.0, and Linux builds to Swift 6.4.4.
+
+- Development: use the small AWS Crabbox class and automatic root disk sizing for routine checks.
+
+Thanks to @vincentkoc for the event reader, Linux archive, and CI improvements (#433, #431, #455) and @joshavant for the Node.js security update (#432).
 
 ## 0.22.0 - 2026-12-09
 
