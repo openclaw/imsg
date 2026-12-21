@@ -48,7 +48,7 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --no-tags --depth=50 origin "+refs/heads/main:refs/remotes/origin/main"
-          sudo docker pull swift:6.4.1-noble@sha256:6304481cf2717966b7ba175162e397ea2f2cc3161909f2b2a5cf40036079a0f7
+          sudo docker pull swift:6.4.4-noble@sha256:bebbd782deedca01bba833c13bc9c59fdedfe021d6ef297d257e2ea316998a64
 
       - name: Mark Crabbox ready
         shell: bash

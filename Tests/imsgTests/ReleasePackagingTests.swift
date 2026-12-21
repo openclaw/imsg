@@ -7,7 +7,7 @@ func releaseWorkflowPackagesUniversalBuildOutput() throws {
 
   #expect(
     workflow.contains(
-      "uses: openclaw/release-workflows/.github/workflows/release-swift-cli.yml@fc49859568b3781af7663bee48c003fd987dc08b"
+      "uses: openclaw/release-workflows/.github/workflows/release-swift-cli.yml@99313604435007b1bf10d809cf997a12458001e5"
     ))
   #expect(workflow.contains("dry_run: ${{ inputs.dry_run }}"))
   #expect(workflow.contains("minimum-macos-version: 14"))
