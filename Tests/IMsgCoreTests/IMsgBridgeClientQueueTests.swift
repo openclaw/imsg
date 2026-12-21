@@ -44,8 +44,6 @@ struct IMsgBridgeClientQueueTests {
     let inbox = try makeInbox()
     defer { try? FileManager.default.removeItem(atPath: inbox) }
     let id = UUID().uuidString
-    // The dylib claims a request by renaming it to `<id>.processing.<pid>`
-    // (see processV2InboxFile); that is still in flight, not discarded.
     write(inbox, "\(id).processing.4242")
 
     #expect(client.requestQueueState(inboxDir: inbox, id: id) == .claimed)
@@ -55,7 +53,6 @@ struct IMsgBridgeClientQueueTests {
   func missingRequestIsAbsent() throws {
     let inbox = try makeInbox()
     defer { try? FileManager.default.removeItem(atPath: inbox) }
-    // An unrelated request must not keep ours alive.
     write(inbox, "\(UUID().uuidString).json")
 
     #expect(client.requestQueueState(inboxDir: inbox, id: UUID().uuidString) == .absent)
@@ -89,13 +86,11 @@ struct IMsgBridgeClientQueueTests {
     let claimed = UUID().uuidString
     write(inbox, "\(claimed).json")
     #expect(client.requestQueueState(inboxDir: inbox, id: claimed) == .unclaimed)
-    // Dylib claims it.
     try FileManager.default.moveItem(
       atPath: (inbox as NSString).appendingPathComponent("\(claimed).json"),
       toPath: (inbox as NSString).appendingPathComponent("\(claimed).processing.99")
     )
     #expect(client.requestQueueState(inboxDir: inbox, id: claimed) == .claimed)
-    // Dylib dies; a later scan or relaunch clears the orphaned claim.
     try FileManager.default.removeItem(
       atPath: (inbox as NSString).appendingPathComponent("\(claimed).processing.99")
     )
