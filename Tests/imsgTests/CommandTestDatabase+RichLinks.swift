@@ -14,7 +14,6 @@ extension CommandTestDatabase {
       WHERE ROWID = 1
       """
     )
-    // Keep the SMS row newest so row-order-only resolution would select the wrong service.
     try db.run(
       """
       INSERT INTO chat(

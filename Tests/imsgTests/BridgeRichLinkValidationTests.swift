@@ -67,7 +67,6 @@ func sendRichURLRejectsModifiersAndSMSBeforePreparation() async throws {
       )
       Issue.record("expected rich-link option validation to fail")
     } catch is ParsedValuesError {
-      // Expected.
     } catch {
       Issue.record("unexpected error: \(error)")
     }
