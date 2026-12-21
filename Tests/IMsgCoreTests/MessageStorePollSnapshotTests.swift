@@ -15,10 +15,9 @@ func messageRowSelectionGatesPollPayloadBlobs() throws {
   try MessageDatabaseFixture.createSchema(db, options: options)
 
   let store = try MessageStore(connection: db, path: ":memory:")
-  let query = try ChatMessagesQuery(
+  let query = try MessagePageQuery(
     store: store,
     chatID: ChatID(rawValue: 1),
-    limit: 10,
     filter: nil
   )
 

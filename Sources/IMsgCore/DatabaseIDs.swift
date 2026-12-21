@@ -5,7 +5,3 @@ struct MessageID: RawRepresentable, Hashable, Sendable {
 struct ChatID: RawRepresentable, Hashable, Sendable {
   let rawValue: Int64
 }
-
-struct HandleID: RawRepresentable, Hashable, Sendable {
-  let rawValue: Int64
-}

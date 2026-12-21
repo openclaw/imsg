@@ -23,23 +23,12 @@ enum WatchCommand {
           .make(
             label: "sinceRowID", names: [.long("since-rowid")],
             help: "start watching after this rowid"),
-          .make(
-            label: "participants", names: [.long("participants")],
-            help: "filter by participant handles", parsing: .upToNextOption),
-          .make(label: "start", names: [.long("start")], help: "ISO8601 start (inclusive)"),
-          .make(label: "end", names: [.long("end")], help: "ISO8601 end (exclusive)"),
-        ],
+        ] + CommandSignatures.messageFilterOptions,
         flags: [
           .make(
             label: "editHistory", names: [.long("edit-history")],
-            help: "Include stored edit versions and withdrawn part indices"),
-          .make(
-            label: "attachments", names: [.long("attachments")], help: "include attachment metadata"
-          ),
-          .make(
-            label: "convertAttachments", names: [.long("convert-attachments")],
-            help: "convert CAF/GIF attachments to model-compatible cached files"
-          ),
+            help: "Include stored edit versions and withdrawn part indices")
+        ] + CommandSignatures.attachmentFlags + [
           .make(
             label: "reactions", names: [.long("reactions")],
             help: "include reaction events (tapback add/remove) in the stream"
@@ -100,14 +89,7 @@ enum WatchCommand {
     let attachmentOptions = AttachmentQueryOptions(
       convertUnsupported: values.flag("convertAttachments"))
     let includeReactions = values.flag("reactions")
-    let participants = values.optionValues("participants")
-      .flatMap { $0.split(separator: ",").map { String($0) } }
-      .filter { !$0.isEmpty }
-    let filter = try MessageFilter.fromISO(
-      participants: participants,
-      startISO: values.option("start"),
-      endISO: values.option("end")
-    )
+    let filter = try values.messageFilter()
 
     let store = try storeFactory(dbPath)
     let watcher = MessageWatcher(store: store)
@@ -134,42 +116,9 @@ enum WatchCommand {
         try JSONLines.printObject(payload)
         return
       }
-      let direction = message.isFromMe ? "sent" : "recv"
-      let timestamp = CLIISO8601.format(message.date)
-      let sender =
-        message.isFromMe
-        ? message.sender : (contacts.displayName(for: message.sender) ?? message.sender)
-      if message.isReaction, let reactionType = message.reactionType {
-        let action = (message.isReactionAdd ?? true) ? "added" : "removed"
-        let targetGUID = message.reactedToGUID ?? "unknown"
-        StdoutWriter.writeLine(
-          "\(timestamp) [\(direction)] \(sender) \(action) \(reactionType.emoji) reaction to \(targetGUID)"
-        )
-        return
-      }
-      let content =
-        groupRenameDisplayText(message)
-        ?? message.poll.map { pollDisplayText(for: $0) } ?? message.text
-      let body =
-        message.unsentAt != nil
-        ? "[unsent]"
-        : message.editedAt != nil ? "[edited] " + content : content
-      StdoutWriter.writeLine("\(timestamp) [\(direction)] \(sender): \(body)")
-      if values.flag("editHistory"), let history = try store.editHistory(for: message.rowID) {
-        for line in editHistoryDisplayLines(history) { StdoutWriter.writeLine(line) }
-      }
-      if message.attachmentsCount > 0 {
-        if showAttachments {
-          let metas = try store.attachments(for: message.rowID, options: attachmentOptions)
-          for meta in metas {
-            StdoutWriter.writeLine(attachmentMetadataLine(for: meta))
-          }
-        } else {
-          StdoutWriter.writeLine(
-            "  (\(message.attachmentsCount) attachment\(pluralSuffix(for: message.attachmentsCount)))"
-          )
-        }
-      }
+      try writeMessageText(
+        message, store: store, contacts: contacts, showEditHistory: values.flag("editHistory"),
+        showAttachments: showAttachments, attachmentOptions: attachmentOptions)
     }
 
     func watchDatabase() async throws {
@@ -205,7 +154,9 @@ enum WatchCommand {
                 StdoutWriter.writeLine("\(timestamp) [bridge] \(event.name)")
               }
             }
-          } catch {}
+          } catch {
+            return
+          }
         }
       }
 

@@ -34,9 +34,7 @@ make build
 ./bin/imsg --help
 ```
 
-`make build` runs the universal release build through Swift Package Manager and applies the required SQLite.swift and PhoneNumberKit resource patches. The binary lands at `bin/imsg`.
-
-Each architecture's dependency checkout is patched before compilation. Keep the generated resource bundles beside the executable when installing it elsewhere; invoking that executable through a symlink is supported. The CLI and helper both target macOS 14 or newer.
+`make build` creates the universal macOS binary at `bin/imsg`. It patches PhoneNumberKit’s resource lookup for each architecture so the executable can find its bundles through a symlink. Keep the generated resource bundles beside the executable when installing it elsewhere. The CLI and helper both target macOS 14 or newer.
 
 For day-to-day development:
 

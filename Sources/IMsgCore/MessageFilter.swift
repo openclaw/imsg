@@ -28,16 +28,7 @@ public struct MessageFilter: Sendable, Equatable {
   public func allows(_ message: Message) -> Bool {
     if let startDate, message.date < startDate { return false }
     if let endDate, message.date >= endDate { return false }
-    if !participants.isEmpty {
-      var match = false
-      for participant in participants {
-        if participant.caseInsensitiveCompare(message.sender) == .orderedSame {
-          match = true
-          break
-        }
-      }
-      if !match { return false }
-    }
-    return true
+    return participants.isEmpty
+      || participants.contains { $0.caseInsensitiveCompare(message.sender) == .orderedSame }
   }
 }

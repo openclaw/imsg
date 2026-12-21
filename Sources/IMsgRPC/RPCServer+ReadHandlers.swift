@@ -83,10 +83,7 @@ extension RPCServer {
     let participants = try params.stringArray("participants") ?? []
     let startISO = try params.string("start")
     let endISO = try params.string("end")
-    let includeEditHistory = try params.boolean("include_edit_history") ?? false
-    let includeAttachments = try params.boolean("attachments") ?? false
-    let attachmentOptions = AttachmentQueryOptions(
-      convertUnsupported: try params.boolean("convert_attachments") ?? false)
+    let options = try RPCMessageOptions(params)
     let database = try await databaseResources.require()
     let store = database.store
     let filter = try MessageFilter.fromISO(
@@ -95,24 +92,7 @@ extension RPCServer {
       endISO: endISO
     )
     let filtered = try store.messages(chatID: chatID, limit: limit, filter: filter)
-    let reactionsByMessageID = try store.reactions(for: filtered)
-
-    var payloads: [[String: Any]] = []
-    payloads.reserveCapacity(filtered.count)
-    for message in filtered {
-      let payload = try buildMessagePayload(
-        store: store,
-        message: message,
-        includeAttachments: includeAttachments,
-        includeReactions: true,
-        includeEditHistory: includeEditHistory,
-        prefetchedReactions: reactionsByMessageID[message.rowID] ?? [],
-        attachmentOptions: attachmentOptions,
-        contactResolver: contactResolver
-      )
-      payloads.append(payload)
-    }
-
+    let payloads = try options.payloads(for: filtered, store: store, contacts: contactResolver)
     respond(id: id, result: ["messages": payloads])
   }
 

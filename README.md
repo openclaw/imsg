@@ -19,8 +19,6 @@ imsg watch --chat-id 42 --reactions --json
 imsg send --to "+14155551212" --text "on my way"
 ```
 
-That's the whole pitch: read directly, stream updates, and ask Messages.app to send.
-
 ## Install
 
 Homebrew is the smallest path on macOS:

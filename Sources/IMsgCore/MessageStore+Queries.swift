@@ -9,13 +9,13 @@ func nonReactionPredicate(_ column: String) -> String {
   "(\(column) IS NULL OR NOT \(reactionPredicate(column)))"
 }
 
-struct ChatMessagesQuery {
+struct MessagePageQuery {
   let sql: String
   let bindings: [Binding?]
   let selection: MessageRowSelection
-  let fallbackChatID: Int64
+  let fallbackChatID: Int64?
 
-  init(store: MessageStore, chatID: ChatID, limit: Int, filter: MessageFilter?) throws {
+  init(store: MessageStore, chatID: ChatID, filter: MessageFilter?) throws {
     self.selection = MessageRowSelection(store: store)
     let destinationCallerColumn =
       store.schema.hasDestinationCallerID ? "m.destination_caller_id" : "NULL"
@@ -53,25 +53,16 @@ struct ChatMessagesQuery {
     }
 
     sql += " ORDER BY m.date DESC, m.ROWID DESC LIMIT ?"
-    bindings.append(limit)
 
     self.sql = sql
     self.bindings = bindings
     self.fallbackChatID = chatID.rawValue
   }
-}
-
-struct MessagesAfterQuery {
-  let sql: String
-  let bindings: [Binding?]
-  let selection: MessageRowSelection
-  let fallbackChatID: Int64?
 
   init(
     store: MessageStore,
     afterRowID: MessageID,
     chatID: ChatID?,
-    limit: Int,
     includeReactions: Bool
   ) {
     self.selection = MessageRowSelection(
@@ -96,7 +87,6 @@ struct MessagesAfterQuery {
       bindings.append(chatID.rawValue)
     }
     sql += " ORDER BY m.ROWID ASC LIMIT ?"
-    bindings.append(limit)
 
     self.sql = sql
     self.bindings = bindings

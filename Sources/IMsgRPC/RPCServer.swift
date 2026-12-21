@@ -85,7 +85,7 @@ final class RPCServer: @unchecked Sendable {
     sendMessage: @escaping (MessageSendOptions) throws -> MessageSendOptions = {
       try MessageSender().sendResolvingRoute($0)
     },
-    resolveSentMessage: @escaping SentMessageResolver = RPCServer.resolveSentMessage,
+    resolveSentMessage: @escaping SentMessageResolver = SentMessageVerifier.resolveSentMessage,
     invokeBridge: @escaping BridgeInvoker = { action, params in
       try await IMsgBridgeClient.shared.invokeWithoutLaunching(action: action, params: params)
     },
@@ -159,7 +159,7 @@ final class RPCServer: @unchecked Sendable {
     sendMessage: @escaping (MessageSendOptions) throws -> MessageSendOptions = {
       try MessageSender().sendResolvingRoute($0)
     },
-    resolveSentMessage: @escaping SentMessageResolver = RPCServer.resolveSentMessage,
+    resolveSentMessage: @escaping SentMessageResolver = SentMessageVerifier.resolveSentMessage,
     invokeBridge: @escaping BridgeInvoker = { action, params in
       try await IMsgBridgeClient.shared.invokeWithoutLaunching(action: action, params: params)
     },
@@ -228,19 +228,5 @@ final class RPCServer: @unchecked Sendable {
   func respond(id: Any?, result: Any) {
     guard let id else { return }
     output.sendResponse(id: id, result: result)
-  }
-
-  static func resolveSentMessage(
-    store: MessageStore,
-    options: MessageSendOptions,
-    chatID: Int64?,
-    sentAt: Date
-  ) async throws -> Message? {
-    try await SentMessageVerifier.resolveSentMessage(
-      store: store,
-      options: options,
-      chatID: chatID,
-      sentAt: sentAt
-    )
   }
 }

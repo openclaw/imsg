@@ -44,33 +44,13 @@ extension RPCServer {
       throw RPCError.bridgeEventsUnavailable(detail: detail)
     }
 
-    let reservation: SubscriptionStore.Reservation
-    switch await subscriptions.reserve() {
-    case .reserved(let value):
-      reservation = value
-    case .closed:
-      throw RPCError.serverBusy("server is shutting down")
-    case .limitReached:
-      throw RPCError.serverBusy("subscription limit exceeded")
-    }
-
-    let subscriptionID = reservation.id
-    let localSubscriptions = subscriptions
-    let localWriter = output
-    let localPath = bridgeEventsPath
-    let localStreamProvider = bridgeEventStreamProvider
-    let startGate = SubscriptionStartGate()
-    let task = Task {
-      let activated = await startGate.wait()
-      guard activated, !Task.isCancelled else {
-        await localSubscriptions.complete(reservation)
-        return
-      }
+    try await startSubscription(id: id, result: ["buffer_limit": bufferLimit, "resumable": false]) {
+      [bridgeEventStreamProvider, bridgeEventsPath, output] subscriptionID in
       do {
-        let stream = try localStreamProvider(localPath, bufferLimit)
+        let stream = try bridgeEventStreamProvider(bridgeEventsPath, bufferLimit)
         for try await event in stream {
           try Task.checkCancellation()
-          localWriter.sendNotification(
+          output.sendNotification(
             method: "bridge.event",
             params: [
               "subscription": subscriptionID,
@@ -79,9 +59,9 @@ extension RPCServer {
           )
         }
       } catch is CancellationError {
-        // Explicit unsubscribe and process EOF are silent terminal states.
+        return
       } catch is IMsgEventTailerOverflowError {
-        localWriter.sendNotification(
+        output.sendNotification(
           method: "bridge.events.overflow",
           params: [
             "subscription": subscriptionID,
@@ -92,7 +72,7 @@ extension RPCServer {
         )
       } catch {
         if !Task.isCancelled {
-          localWriter.sendNotification(
+          output.sendNotification(
             method: "bridge.events.error",
             params: [
               "subscription": subscriptionID,
@@ -102,30 +82,6 @@ extension RPCServer {
           )
         }
       }
-      await localSubscriptions.complete(reservation)
-    }
-
-    switch await subscriptions.activate(task, reservation: reservation) {
-    case .activated:
-      respond(
-        id: id,
-        result: [
-          "subscription": subscriptionID,
-          "buffer_limit": bufferLimit,
-          "resumable": false,
-        ]
-      )
-      await startGate.open(true)
-    case .closed:
-      await startGate.open(false)
-      task.cancel()
-      await task.value
-      throw RPCError.serverBusy("server is shutting down")
-    case .removed:
-      await startGate.open(false)
-      task.cancel()
-      await task.value
-      throw RPCError.serverBusy("subscription was cancelled before activation")
     }
   }
 }

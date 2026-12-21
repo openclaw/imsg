@@ -14,37 +14,46 @@ extension MessageStore {
 
   public func messages(chatID: Int64, limit: Int, filter: MessageFilter?) throws -> [Message] {
     guard limit > 0 else { return [] }
-    var physicalLimit = limit
+    let query = try MessagePageQuery(store: self, chatID: ChatID(rawValue: chatID), filter: filter)
+    return try newestMessages(query, limit: limit, filter: filter)
+  }
 
-    return try withConnection { db in
+  private func readPage(
+    _ query: MessagePageQuery,
+    db: Connection,
+    limit: Int,
+    matchesText: (String) -> Bool = { _ in true }
+  ) throws -> (messages: [Message], scanned: Int) {
+    var messages: [Message] = []
+    var scanned = 0
+    var parentCache: ReplyParentCache = [:]
+    var pollOptionCache = PollOptionTextCache()
+    let rows = try db.prepareRowIterator(query.sql, bindings: query.bindings + [limit])
+    while let row = try rows.failableNext() {
+      scanned += 1
+      let decoded = try decodeMessageRow(
+        row, columns: query.selection.columns, fallbackChatID: query.fallbackChatID)
+      guard matchesText(decoded.text) else { continue }
+      messages.append(
+        try message(
+          from: decoded, db, parentCache: &parentCache, pollOptionCache: &pollOptionCache))
+    }
+    return (messages, scanned)
+  }
+
+  func newestMessages(
+    _ query: MessagePageQuery,
+    limit: Int,
+    filter: MessageFilter? = nil,
+    matchesText: @escaping (String) -> Bool = { _ in true }
+  ) throws -> [Message] {
+    try withConnection { db in
+      var physicalLimit = limit
       while true {
-        let query = try ChatMessagesQuery(
-          store: self,
-          chatID: ChatID(rawValue: chatID),
-          limit: physicalLimit,
-          filter: filter
-        )
-        var messages: [Message] = []
-        var parentCache: ReplyParentCache = [:]
-        var pollOptionCache = PollOptionTextCache()
-        let rows = try db.prepareRowIterator(query.sql, bindings: query.bindings)
-        while let row = try rows.failableNext() {
-          let decoded = try decodeMessageRow(
-            row,
-            columns: query.selection.columns,
-            fallbackChatID: query.fallbackChatID
-          )
-          messages.append(
-            try message(
-              from: decoded,
-              db,
-              parentCache: &parentCache,
-              pollOptionCache: &pollOptionCache
-            ))
-        }
+        let page = try readPage(query, db: db, limit: physicalLimit, matchesText: matchesText)
         var usedFallbackReplacement = false
         let coalesced = try coalesceURLPreviewMessages(
-          messages,
+          page.messages,
           validateExistingCoalescence: { text, preview in
             try self.precedingTextMessageForURLPreview(preview, db: db)?.rowID == text.rowID
           },
@@ -52,7 +61,7 @@ extension MessageStore {
             guard let previous = try self.precedingTextMessageForURLPreview(preview, db: db) else {
               return nil
             }
-            if let filter, !filter.allows(previous) {
+            guard filter?.allows(previous) != false, matchesText(previous.text) else {
               return nil
             }
             return .replace(previous)
@@ -62,11 +71,10 @@ extension MessageStore {
           }
         ).sorted(by: messageNewestFirst)
 
-        if messages.count < physicalLimit || (coalesced.count >= limit && !usedFallbackReplacement)
-        {
-          return Array(coalesced.prefix(limit))
-        }
-        guard let nextLimit = nextMessageQueryLimit(after: physicalLimit) else {
+        guard page.scanned == physicalLimit,
+          coalesced.count < limit || usedFallbackReplacement,
+          let nextLimit = nextMessageQueryLimit(after: physicalLimit)
+        else {
           return Array(coalesced.prefix(limit))
         }
         physicalLimit = nextLimit
@@ -74,12 +82,12 @@ extension MessageStore {
     }
   }
 
-  func nextMessageQueryLimit(after current: Int) -> Int? {
+  private func nextMessageQueryLimit(after current: Int) -> Int? {
     guard current > 0, current <= Int.max / 2 else { return nil }
     return current * 2
   }
 
-  func messageNewestFirst(_ lhs: Message, _ rhs: Message) -> Bool {
+  private func messageNewestFirst(_ lhs: Message, _ rhs: Message) -> Bool {
     if lhs.date == rhs.date {
       return lhs.rowID > rhs.rowID
     }
@@ -134,36 +142,16 @@ extension MessageStore {
       return MessagesAfterPage(messages: [], nextRowID: afterRowID, hasMore: false)
     }
 
+    let query = MessagePageQuery(
+      store: self,
+      afterRowID: MessageID(rawValue: afterRowID),
+      chatID: chatID.map { ChatID(rawValue: $0) },
+      includeReactions: includeReactions
+    )
     return try withConnection { db in
       var physicalLimit = limit == Int.max ? limit : limit + 1
-
       while true {
-        let query = MessagesAfterQuery(
-          store: self,
-          afterRowID: MessageID(rawValue: afterRowID),
-          chatID: chatID.map { ChatID(rawValue: $0) },
-          limit: physicalLimit,
-          includeReactions: includeReactions
-        )
-        var physicalMessages: [Message] = []
-        var parentCache: ReplyParentCache = [:]
-        var pollOptionCache = PollOptionTextCache()
-        let rows = try db.prepareRowIterator(query.sql, bindings: query.bindings)
-        while let row = try rows.failableNext() {
-          let decoded = try decodeMessageRow(
-            row,
-            columns: query.selection.columns,
-            fallbackChatID: query.fallbackChatID
-          )
-          physicalMessages.append(
-            try message(
-              from: decoded,
-              db,
-              parentCache: &parentCache,
-              pollOptionCache: &pollOptionCache
-            ))
-        }
-
+        let physicalMessages = try readPage(query, db: db, limit: physicalLimit).messages
         let visibleMessages = try pageVisibleMessages(physicalMessages, db: db)
         if visibleMessages.count > limit {
           let overflowRowID = visibleMessages[limit].rowID
@@ -180,14 +168,9 @@ extension MessageStore {
             hasMore: true
           )
         }
-        if physicalMessages.count < physicalLimit || physicalLimit == Int.max {
-          return MessagesAfterPage(
-            messages: visibleMessages,
-            nextRowID: physicalMessages.last?.rowID ?? afterRowID,
-            hasMore: false
-          )
-        }
-        guard let nextLimit = nextMessageQueryLimit(after: physicalLimit) else {
+        guard physicalMessages.count == physicalLimit,
+          let nextLimit = nextMessageQueryLimit(after: physicalLimit)
+        else {
           return MessagesAfterPage(
             messages: visibleMessages,
             nextRowID: physicalMessages.last?.rowID ?? afterRowID,
@@ -208,49 +191,18 @@ extension MessageStore {
     guard limit > 0 else {
       return MessagesAfterBatch(messages: [], maxScannedRowID: afterRowID)
     }
-    let query = MessagesAfterQuery(
+    let query = MessagePageQuery(
       store: self,
       afterRowID: MessageID(rawValue: afterRowID),
       chatID: chatID.map { ChatID(rawValue: $0) },
-      limit: limit,
       includeReactions: includeReactions
     )
-
     return try withConnection { db in
-      var messages: [Message] = []
-      var parentCache: ReplyParentCache = [:]
-      var pollOptionCache = PollOptionTextCache()
-      var maxScannedRowID = afterRowID
-
-      let rows = try db.prepareRowIterator(query.sql, bindings: query.bindings)
-      while let row = try rows.failableNext() {
-        let decoded = try decodeMessageRow(
-          row,
-          columns: query.selection.columns,
-          fallbackChatID: query.fallbackChatID
-        )
-        maxScannedRowID = max(maxScannedRowID, decoded.rowID)
-        messages.append(
-          try message(
-            from: decoded,
-            db,
-            parentCache: &parentCache,
-            pollOptionCache: &pollOptionCache
-          ))
-      }
-      let coalesced = try coalesceURLPreviewMessages(
-        messages,
-        validateExistingCoalescence: { text, preview in
-          try self.precedingTextMessageForURLPreview(preview, db: db)?.rowID == text.rowID
-        },
-        fallbackForUnmatchedPreview: { preview in
-          guard try self.precedingTextMessageForURLPreview(preview, db: db) != nil else {
-            return nil
-          }
-          return .suppress
-        }
+      let messages = try readPage(query, db: db, limit: limit).messages
+      return MessagesAfterBatch(
+        messages: try pageVisibleMessages(messages, db: db),
+        maxScannedRowID: messages.last?.rowID ?? afterRowID
       )
-      return MessagesAfterBatch(messages: coalesced, maxScannedRowID: maxScannedRowID)
     }
   }
 

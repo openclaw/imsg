@@ -268,6 +268,19 @@ func cliISO8601MatchesFoundationFormatterConcurrently() async {
 }
 
 @Test
+func messageFiltersCombineRepeatedAndCommaSeparatedParticipants() throws {
+  let values = ParsedValues(
+    positional: [],
+    options: ["participants": ["one,,two,", "three"], "start": ["2001-01-01T00:00:00Z"]],
+    flags: []
+  )
+  let filter = try values.messageFilter()
+  #expect(filter.participants == ["one", "two", "three"])
+  #expect(filter.startDate == Date(timeIntervalSinceReferenceDate: 0))
+  #expect(filter.endDate == nil)
+}
+
+@Test
 func parsedValuesHelpers() throws {
   let values = ParsedValues(
     positional: ["first"],
@@ -287,12 +300,6 @@ func parsedValuesHelpers() throws {
   #expect(try values.optionChatID() == nil)
   #expect(try values.optionInt("missing") == nil)
   #expect(values.argument(0) == "first")
-  do {
-    _ = try values.optionRequired("missing")
-    #expect(Bool(false))
-  } catch let error as ParsedValuesError {
-    #expect(error.description.contains("Missing required option"))
-  }
 
   let runtime = RuntimeOptions(parsedValues: values)
   #expect(runtime.jsonOutput == true)

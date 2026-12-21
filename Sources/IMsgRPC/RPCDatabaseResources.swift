@@ -77,30 +77,36 @@ actor RPCDatabaseResourceOwner {
 
   nonisolated let path: String
 
-  private let factory: RPCMessageStoreFactory
-  private let validatesFileIdentity: Bool
+  private enum Source {
+    case fixed(RPCDatabaseResources)
+    case file(RPCMessageStoreFactory)
+  }
+
+  private let source: Source
   private var readyResources: RPCDatabaseResources?
   private var readyIdentity: FileIdentity?
   private var lastOpenError: String?
 
   init(path: String, factory: @escaping RPCMessageStoreFactory) {
     self.path = (path as NSString).expandingTildeInPath
-    self.factory = factory
-    self.validatesFileIdentity = true
+    self.source = .file(factory)
   }
 
   init(store: MessageStore) {
     self.path = store.path
-    self.factory = { _ in store }
-    self.validatesFileIdentity = false
-    self.readyResources = RPCDatabaseResources(store: store)
+    self.source = .fixed(RPCDatabaseResources(store: store))
   }
 
   func require() throws -> RPCDatabaseResources {
-    guard validatesFileIdentity else {
-      return readyResources!
+    switch source {
+    case .fixed(let resources):
+      return resources
+    case .file(let factory):
+      return try openFile(using: factory)
     }
+  }
 
+  private func openFile(using factory: RPCMessageStoreFactory) throws -> RPCDatabaseResources {
     guard let currentIdentity = Self.readableFileIdentity(path: path) else {
       clearReadyResources()
       throw unavailableError()
@@ -144,11 +150,11 @@ actor RPCDatabaseResourceOwner {
   }
 
   func snapshot() -> RPCDatabaseSnapshot {
-    _ = try? require()
+    let resources = available()
     return RPCDatabaseSnapshot(
       path: path,
-      resources: readyResources,
-      error: readyResources == nil ? (lastOpenError ?? Self.actionableError(path: path)) : nil
+      resources: resources,
+      error: resources == nil ? lastOpenError : nil
     )
   }
 

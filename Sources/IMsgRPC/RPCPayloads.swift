@@ -29,26 +29,6 @@ func messagePayload(
   return payload
 }
 
-func attachmentPayload(_ meta: AttachmentMeta) -> [String: Any] {
-  var payload: [String: Any] = [
-    "filename": meta.filename,
-    "transfer_name": meta.transferName,
-    "uti": meta.uti,
-    "mime_type": meta.mimeType,
-    "total_bytes": meta.totalBytes,
-    "is_sticker": meta.isSticker,
-    "original_path": meta.originalPath,
-    "missing": meta.missing,
-  ]
-  if let convertedPath = meta.convertedPath {
-    payload["converted_path"] = convertedPath
-  }
-  if let convertedMimeType = meta.convertedMimeType {
-    payload["converted_mime_type"] = convertedMimeType
-  }
-  return payload
-}
-
 package func isGroupHandle(identifier: String, guid: String) -> Bool {
   return guid.contains(";+;") || identifier.contains(";+;")
 }
@@ -64,6 +44,37 @@ func watchDebounceIntervalParam(_ params: RPCParameters) throws -> TimeInterval 
     throw RPCError.invalidParams("debounce_ms must be a non-negative integer")
   }
   return Double(milliseconds) / 1000
+}
+
+struct RPCMessageOptions: Sendable {
+  let includeEditHistory: Bool
+  let includeAttachments: Bool
+  let attachmentOptions: AttachmentQueryOptions
+
+  init(_ params: RPCParameters) throws {
+    includeEditHistory = try params.boolean("include_edit_history") ?? false
+    includeAttachments = try params.boolean("attachments") ?? false
+    attachmentOptions = AttachmentQueryOptions(
+      convertUnsupported: try params.boolean("convert_attachments") ?? false)
+  }
+
+  func payloads(
+    for messages: [Message], store: MessageStore, contacts: any ContactResolving
+  ) throws -> [[String: Any]] {
+    let reactions = try store.reactions(for: messages)
+    return try messages.map { message in
+      try buildMessagePayload(
+        store: store,
+        message: message,
+        includeAttachments: includeAttachments,
+        includeReactions: true,
+        includeEditHistory: includeEditHistory,
+        prefetchedReactions: reactions[message.rowID] ?? [],
+        attachmentOptions: attachmentOptions,
+        contactResolver: contacts
+      )
+    }
+  }
 }
 
 package func buildMessagePayload(

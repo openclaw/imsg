@@ -1,9 +1,9 @@
 import Commander
+import IMsgCore
 
 enum ParsedValuesError: Error, CustomStringConvertible {
   case missingOption(String)
   case invalidOption(String)
-  case missingArgument(String)
 
   var description: String {
     switch self {
@@ -11,8 +11,6 @@ enum ParsedValuesError: Error, CustomStringConvertible {
       return "Missing required option: --\(name)"
     case .invalidOption(let name):
       return "Invalid value for option: --\(name)"
-    case .missingArgument(let name):
-      return "Missing required argument: \(name)"
     }
   }
 }
@@ -46,6 +44,16 @@ extension ParsedValues {
     return value
   }
 
+  func messageFilter() throws -> MessageFilter {
+    let participants = optionValues("participants")
+      .flatMap { $0.split(separator: ",").map { String($0) } }
+    return try MessageFilter.fromISO(
+      participants: participants,
+      startISO: option("start"),
+      endISO: option("end")
+    )
+  }
+
   func optionChatID() throws -> Int64? {
     try optionInt64("chatID", name: "chat-id", minimum: 1)
   }
@@ -56,13 +64,6 @@ extension ParsedValues {
     guard let raw = option(label) else { return nil }
     guard let value = T(raw), minimum.map({ value >= $0 }) ?? true else {
       throw ParsedValuesError.invalidOption(name ?? label)
-    }
-    return value
-  }
-
-  func optionRequired(_ label: String) throws -> String {
-    guard let value = option(label), !value.isEmpty else {
-      throw ParsedValuesError.missingOption(label)
     }
     return value
   }
