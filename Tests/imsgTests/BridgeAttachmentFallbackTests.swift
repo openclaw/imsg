@@ -71,7 +71,6 @@ func attachmentAutoNeverFallsBackAfterUncertainBridgeOutcome() async {
     }
     Issue.record("expected uncertain bridge failure")
   } catch is BridgeOutput.EmittedError {
-    // Expected: the command already emitted its bridge diagnostic.
   } catch {
     Issue.record("unexpected error: \(error)")
   }
@@ -106,7 +105,6 @@ func attachmentExplicitBridgeAndRepliesRetainNoFallbackPolicy() async {
       }
       Issue.record("expected explicit bridge-only failure")
     } catch is BridgeOutput.EmittedError {
-      // Expected.
     } catch {
       Issue.record("unexpected error: \(error)")
     }
