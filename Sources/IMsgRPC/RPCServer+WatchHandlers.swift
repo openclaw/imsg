@@ -54,7 +54,7 @@ extension RPCServer {
             includeReactions: includeReactions,
             includeEditHistory: options.includeEditHistory,
             attachmentOptions: options.attachmentOptions,
-            contactResolver: contacts
+            contactName: contacts.displayName(for:)
           )
           output.sendNotification(
             method: "message",

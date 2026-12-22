@@ -53,6 +53,7 @@ enum SearchCommand {
     let store = try MessageStore(path: dbPath)
     let messages = try store.searchMessages(query: q, match: match, limit: limit)
     let contacts = await contactResolverFactory()
+    let names = messageContactNames(for: messages, contacts: contacts)
 
     if runtime.jsonOutput {
       for message in messages {
@@ -61,7 +62,7 @@ enum SearchCommand {
           message: message,
           includeAttachments: false,
           includeReactions: false,
-          contactResolver: contacts
+          contactName: { names[$0] }
         )
         try JSONLines.printObject(payload)
       }
@@ -73,7 +74,7 @@ enum SearchCommand {
       let timestamp = CLIISO8601.format(message.date)
       let sender =
         message.isFromMe
-        ? message.sender : (contacts.displayName(for: message.sender) ?? message.sender)
+        ? message.sender : (names[message.sender] ?? message.sender)
       StdoutWriter.writeLine("\(timestamp) [\(direction)] \(sender): \(message.text)")
     }
   }

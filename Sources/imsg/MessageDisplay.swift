@@ -4,7 +4,7 @@ import IMsgRPC
 func writeMessageText(
   _ message: Message,
   store: MessageStore,
-  contacts: any ContactResolving,
+  contactName: (String) -> String?,
   showEditHistory: Bool,
   showAttachments: Bool,
   attachmentOptions: AttachmentQueryOptions
@@ -13,7 +13,7 @@ func writeMessageText(
   let timestamp = CLIISO8601.format(message.date)
   let sender =
     message.isFromMe
-    ? message.sender : (contacts.displayName(for: message.sender) ?? message.sender)
+    ? message.sender : (contactName(message.sender) ?? message.sender)
   if message.isReaction, let reactionType = message.reactionType {
     let action = (message.isReactionAdd ?? true) ? "added" : "removed"
     let targetGUID = message.reactedToGUID ?? "unknown"

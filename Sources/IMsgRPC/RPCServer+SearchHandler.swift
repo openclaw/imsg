@@ -24,13 +24,14 @@ extension RPCServer {
 
     let database = try await databaseResources.require()
     let messages = try database.store.searchMessages(query: query, match: match, limit: limit)
+    let names = messageContactNames(for: messages, contacts: contactResolver)
     let payloads = try messages.map {
       try buildMessagePayload(
         store: database.store,
         message: $0,
         includeAttachments: false,
         includeReactions: false,
-        contactResolver: contactResolver
+        contactName: { names[$0] }
       )
     }
     respond(id: id, result: ["messages": payloads])

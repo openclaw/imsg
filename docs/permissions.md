@@ -76,6 +76,8 @@ recipient resolution still wait for a refresh when needed.
 
 Phone-number matching reuses the resolver's parsed phone metadata across single, batch, and regional lookups. Repeated message-name resolution does not reload that metadata for each message; the same reuse applies to Contacts over SSH.
 
+Chat lists, history and search results resolve names in one batch per page, including reaction senders. Each new request checks authorization again, even when it arrives immediately after the previous request. Watches continue to check access as events arrive.
+
 On Macs with CardDAV accounts such as Google or Yahoo, Apple's Contacts framework may periodically write `Could not fetch group … :ABGroup` reconciliation messages to stderr. These messages are benign and do not come from `imsg`; a parent process that captures `imsg rpc --json` stderr should not report this specific framework message as an `imsg` error.
 
 ## Contacts over SSH

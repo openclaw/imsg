@@ -60,6 +60,8 @@ enum HistoryCommand {
         options: attachmentOptions
       )
       let reactionsByMessageID = try store.reactions(for: filtered)
+      let names = messageContactNames(
+        for: filtered, reactions: reactionsByMessageID, contacts: contacts)
       for message in filtered {
         let payload = try buildMessagePayload(
           store: store,
@@ -70,16 +72,18 @@ enum HistoryCommand {
           prefetchedAttachments: attachmentsByMessageID[message.rowID] ?? [],
           prefetchedReactions: reactionsByMessageID[message.rowID] ?? [],
           attachmentOptions: attachmentOptions,
-          contactResolver: contacts
+          contactName: { names[$0] }
         )
         try JSONLines.printObject(payload)
       }
       return
     }
 
+    let names = messageContactNames(for: filtered, contacts: contacts)
     for message in filtered {
       try writeMessageText(
-        message, store: store, contacts: contacts, showEditHistory: values.flag("editHistory"),
+        message, store: store, contactName: { names[$0] },
+        showEditHistory: values.flag("editHistory"),
         showAttachments: showAttachments, attachmentOptions: attachmentOptions)
     }
   }
