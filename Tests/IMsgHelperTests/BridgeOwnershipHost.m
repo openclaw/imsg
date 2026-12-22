@@ -1,5 +1,3 @@
-// Separate process hosting the real helper in an isolated container. No private
-// frameworks are loaded; ping exercises the production queue and dispatcher.
 #import <Foundation/Foundation.h>
 #import "../../Sources/IMsgHelper/IMsgInjected.m"
 
@@ -25,7 +23,6 @@ int main(int argc, const char *argv[]) {
         while (![NSFileManager.defaultManager fileExistsAtPath:stop] && deadline.timeIntervalSinceNow > 0) {
             [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
         }
-        // Normal process exit invokes the real destructor exactly once.
         return 0;
     }
 }
