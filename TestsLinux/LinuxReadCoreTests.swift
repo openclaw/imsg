@@ -6,6 +6,42 @@ import Testing
 @testable import IMsgRPC
 
 @Test
+func missingDatabaseDoesNotRecommendMacPermissions() throws {
+  let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  let path = directory.appendingPathComponent("chat.db").path
+  do {
+    _ = try MessageStore(path: path)
+    Issue.record("A missing database should fail to open")
+  } catch {
+    #expect(String(describing: error).contains("--db"))
+    #expect(!String(describing: error).contains("Full Disk Access"))
+    #expect(!FileManager.default.fileExists(atPath: path))
+  }
+}
+
+@Test
+func standaloneWALBackupInReadOnlyDirectory() throws {
+  let url = try makeTemporaryDatabase()
+  let directory = url.deletingLastPathComponent()
+  let files = FileManager.default
+  defer {
+    try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
+    try? files.removeItem(at: directory)
+  }
+  try seedDatabase(at: url)
+  try Connection(url.path).execute("PRAGMA journal_mode=WAL")
+  #expect(!files.fileExists(atPath: url.path + "-wal"))
+  try files.setAttributes([.posixPermissions: 0o500], ofItemAtPath: directory.path)
+  do {
+    _ = try MessageStore(path: url.path)
+    #expect(files.isWritableFile(atPath: directory.path))
+  } catch {
+    #expect(String(describing: error).contains("WAL"))
+    #expect(!String(describing: error).contains("Full Disk Access"))
+  }
+}
+
+@Test
 func linuxChecksDatabaseSchemaWithoutReadingMessages() throws {
   let url = try makeTemporaryDatabase()
   defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }

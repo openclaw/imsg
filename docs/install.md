@@ -63,7 +63,7 @@ imsg --version
 imsg chats --limit 3
 ```
 
-If `chats` returns `unable to open database file` or `authorization denied`, jump to [Permissions](permissions.md). The CLI is installed correctly; macOS just hasn't granted it Full Disk Access yet.
+If `chats` returns `unable to open database file` or `authorization denied`, check the [database path and permissions](troubleshooting.md#reads-return-unable-to-open-database-file).
 
 ## Optional dependencies
 

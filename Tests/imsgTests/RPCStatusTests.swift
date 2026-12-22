@@ -115,6 +115,9 @@ func rpcDatabaseRecoversInSameServerAndCachesSuccess() async throws {
 
   let down = try rpcStatusResult(output, at: 0)
   let up = try rpcStatusResult(output, at: 1)
+  let error = try #require((down["database"] as? [String: Any])?["error"] as? String)
+  #expect(error.contains("WAL"))
+  #expect(!error.contains("Full Disk Access"))
   #expect((down["database"] as? [String: Any])?["ready"] as? Bool == false)
   #expect((up["database"] as? [String: Any])?["ready"] as? Bool == true)
   #expect(rpcStatusMethods(up).contains("chats.list"))

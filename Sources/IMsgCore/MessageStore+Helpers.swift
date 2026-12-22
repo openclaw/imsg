@@ -1,6 +1,12 @@
 import Foundation
 import SQLite
 
+#if os(Linux)
+  import SQLiteSwiftCSQLite
+#else
+  import SQLite3
+#endif
+
 extension MessageStore {
   struct DecodedReaction: Sendable {
     let isReaction: Bool
@@ -43,13 +49,18 @@ extension MessageStore {
   }
 
   static func enhance(error: Error, path: String) -> Error {
-    let message = String(describing: error).lowercased()
-    if message.contains("out of memory (14)") || message.contains("authorization denied")
-      || message.contains("unable to open database") || message.contains("cannot open")
-    {
-      return IMsgError.permissionDenied(path: path, underlying: error)
+    guard let result = error as? SQLite.Result else { return error }
+    let primaryCode: Int32
+    switch result {
+    case .error(_, let code), .extendedError(_, let code):
+      primaryCode = code & 0xff
     }
-    return error
+    switch primaryCode {
+    case SQLITE_CANTOPEN, SQLITE_READONLY, SQLITE_AUTH, SQLITE_PERM:
+      return IMsgError.permissionDenied(path: path, underlying: error)
+    default:
+      return error
+    }
   }
 
   static func appleEpoch(_ date: Date) throws -> Binding {

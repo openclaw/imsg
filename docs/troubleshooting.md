@@ -7,7 +7,12 @@ Most `imsg` issues come down to a permissions gate that hasn't taken effect yet,
 
 ## Reads return `unable to open database file`
 
-The terminal (or its parent process) doesn't have Full Disk Access yet.
+Check that the file exists and the process can read it. For a copied database,
+verify the `--db` path first. A standalone backup in WAL mode can fail to open
+read-only without its sidecars. Follow [Copy a database from macOS](linux.md#copy-a-database-from-macos)
+to make a portable snapshot. Leave the live database and its journal mode alone.
+
+For the live Messages database on macOS, check Full Disk Access.
 
 1. **System Settings → Privacy & Security → Full Disk Access.**
 2. Add the terminal you're running `imsg` from.
@@ -20,10 +25,10 @@ If reads still fail, **toggle the entry off and back on**. Full Disk Access entr
 Confirm:
 
 ```bash
-sqlite3 ~/Library/Messages/chat.db 'pragma quick_check;'
+sqlite3 -readonly ~/Library/Messages/chat.db 'pragma quick_check;'
 ```
 
-If `sqlite3` works but `imsg` doesn't, the parent process of `imsg` is still missing the grant. If `sqlite3` also fails, fix Full Disk Access first.
+Run both checks from the same parent process. If SQLite reports `ok`, verify the path with `imsg database-check --db "$HOME/Library/Messages/chat.db" --json`.
 
 A supervised `imsg rpc` child does not need to be restarted after this fix.
 Send a `status` request to retry the configured path; `database.ready` changes
