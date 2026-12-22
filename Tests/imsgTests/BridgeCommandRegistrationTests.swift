@@ -408,8 +408,6 @@ func expressiveSendEffectExpandsShortNames() {
     ExpressiveSendEffect.expand("gentle")
       == "com.apple.MobileSMS.expressivesend.gentle")
 
-  // Screen effects map to Apple's messages.effect.CK<Token>Effect ids, whose
-  // token is not always the effect's name in Messages.
   let screenEffects = [
     ("echo", "com.apple.messages.effect.CKEchoEffect"),
     ("spotlight", "com.apple.messages.effect.CKSpotlightEffect"),
@@ -432,7 +430,6 @@ func expressiveSendEffectExpandsShortNames() {
     ExpressiveSendEffect.expand("InvisibleInk")
       == "com.apple.MobileSMS.expressivesend.invisibleink")
 
-  // Already-expanded ids pass through untouched.
   let expanded = "com.apple.MobileSMS.expressivesend.impact"
   #expect(ExpressiveSendEffect.expand(expanded) == expanded)
   let screenExpanded = "com.apple.messages.effect.CKHeartEffect"
