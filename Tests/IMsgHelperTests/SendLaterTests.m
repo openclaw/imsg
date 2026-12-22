@@ -27,7 +27,6 @@ static void check(BOOL ok, NSString *message) {
     }
 }
 
-// Model item-first construction and the persistent payload read by imagent.
 @interface SendLaterItem : NSObject
 @property NSDate *time;
 @property NSAttributedString *body;
