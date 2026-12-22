@@ -85,7 +85,6 @@ static NSDictionary *handleAddParticipant(NSInteger requestId, NSDictionary *par
 
     Class hrClass = NSClassFromString(@"IMHandleRegistrar");
     id hr = hrClass ? [hrClass performSelector:@selector(sharedInstance)] : nil;
-    // Match chat-create's fallback-capable iMessage handle lookup.
     id handle = vendIMHandle(hr, address, @"iMessage", YES, YES);
     if (!handle) return errorResponse(requestId, @"Could not vend handle");
     NSString *availabilityError = iMessageAvailabilityError(handle, address);

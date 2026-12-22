@@ -99,9 +99,6 @@ static id vendIMHandle(id registrar, NSString *address, NSString *preferredServi
             if (handle) return handle;
             [fallbackHandles addObjectsFromArray:handles];
         }
-        // The registrar only knows existing handles. Let the active account
-        // canonicalize and create first-contact iMessage handles before falling
-        // back to a cached handle from another service.
         if (createIfMissing &&
             [preferredService caseInsensitiveCompare:@"iMessage"] == NSOrderedSame) {
             IMAccount *account = activeIMessageAccount();
@@ -117,8 +114,6 @@ static id vendIMHandle(id registrar, NSString *address, NSString *preferredServi
 }
 
 static NSString *iMessageAvailabilityError(id handle, NSString *address) {
-    // Account-vended handles do not prove reachability. Check their canonical
-    // addresses before group creation or invitation can mutate a conversation.
     NSString *canonicalAddress = [handle respondsToSelector:@selector(ID)] ? [handle ID] : address;
     NSDictionary *check = handleCheckIMessageAvailability(0, @{
         @"address": canonicalAddress ?: address,
