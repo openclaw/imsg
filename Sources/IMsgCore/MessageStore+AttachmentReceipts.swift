@@ -46,7 +46,6 @@ extension MessageStore {
         + [absolutePath, storedPath]
       let rows = try db.prepareRowIterator(sql, bindings: bindings)
       guard let row = try rows.failableNext() else { return nil }
-      // Each dispatch stages a unique path. Multiple matching messages are ambiguous.
       guard try rows.failableNext() == nil else { return nil }
       guard let chatID = try int64Value(row, "receipt_chat_id") else { return nil }
       let decoded = try decodeMessageRow(

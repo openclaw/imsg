@@ -9,7 +9,6 @@ public enum MessageService: String, Sendable, CaseIterable {
     switch self {
     case .auto: return true
     case .imessage: return ["imessage", "imessagelite"].contains(value.lowercased())
-    // The AppleScript SMS account can relay over RCS on current macOS.
     case .sms: return ["sms", "rcs"].contains(value.lowercased())
     }
   }
