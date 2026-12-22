@@ -16,7 +16,6 @@ public enum AudioMessagePreparer {
     convert: (URL, URL) throws -> Void = convertAudio
   ) throws -> String {
     #if os(macOS)
-      // Snapshot through the same symlink/regular-file checks as other attachments.
       let stagedPath = try MessageSender.stageAttachment(at: path, destinationRoot: destinationRoot)
       let staged = URL(fileURLWithPath: stagedPath)
       let directory = staged.deletingLastPathComponent()
@@ -32,7 +31,6 @@ public enum AudioMessagePreparer {
         try? FileManager.default.removeItem(at: directory)
         throw error
       }
-      // Messages may read this after bridge acknowledgment; retain it like other staged attachments.
       return output.path
     #else
       throw PreparationError.unsupportedPlatform
@@ -42,7 +40,6 @@ public enum AudioMessagePreparer {
   static func convertAudio(_ input: URL, _ output: URL) throws {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: "/usr/bin/afconvert")
-    // A native audio flag alone is insufficient: MP3/AAC can render as an unplayable 00:00 bubble.
     process.arguments = [
       "-f", "caff", "-d", "opus@24000", "-b", "32000", "-c", "1", input.path, output.path,
     ]
