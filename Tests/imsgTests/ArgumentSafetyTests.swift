@@ -65,6 +65,9 @@ func invalidTypingNeverStartsSession(arguments: [String]) async {
 @Test
 func registeredOptionsRequireValuesAndHonorHelp() async throws {
   let router = CommandRouter()
+  let globals = router.program.root.signature
+  let globalNames = (globals.options.map(\.names) + globals.flags.map(\.names))
+    .flatMap(CompletionGenerator.names)
   for spec in router.specs {
     let signature = spec.descriptor.signature.flattened()
     let command = ["imsg", spec.name]
@@ -74,9 +77,17 @@ func registeredOptionsRequireValuesAndHonorHelp() async throws {
       return argument.help?.split(separator: "|").first.map(String.init) ?? "fixture"
     }
     let prefix = command + targets
+    let names = (signature.options.map(\.names) + signature.flags.map(\.names))
+      .flatMap(CompletionGenerator.names)
+    let reserved = Set(names + globalNames + ["--help", "-h"])
     for (index, argument) in signature.arguments.enumerated() {
-      for tail in [[], [""], [" \t"], ["--", " "], ["-"], ["-1"]] {
+      for tail in [[], [""], [" \t"], ["--", " "]] {
         expectUsageError(router, command + targets.prefix(index) + tail, naming: argument.label)
+      }
+      for value in ["-", "-1.5", "-1001234567"] {
+        let parsed = try router.program.resolve(
+          arguments: command + targets.prefix(index) + [value])
+        #expect(parsed.parsedValues.argument(index) == value)
       }
     }
     for option in signature.options {
@@ -84,11 +95,23 @@ func registeredOptionsRequireValuesAndHonorHelp() async throws {
         (spec.name == "chat-name" && option.label == "name")
         || (spec.name == "name-photo" && option.label == "lastName")
       for name in CompletionGenerator.names(option.names) {
+        for value in ["-1.5", "-1001234567", "- first item"] {
+          let parsed = try router.program.resolve(arguments: prefix + [name, value])
+          #expect(parsed.parsedValues.option(option.label) == value)
+        }
+        for other in reserved {
+          expectUsageError(router, prefix + [name, other], naming: name)
+          expectUsageError(router, prefix + [name, other + "=value"], naming: name)
+        }
         var invalid = [
-          [name], [name, "--json"], [name, " \n"], [name, "-value"], [name, "--"],
-          [name, "--version"],
+          [name], [name, " \n"], [name, "--"],
+          [name, "--unknown-flag"], [name, "--jsn=value"],
         ]
-        if name.hasPrefix("--") { invalid.append([name + "= \t"]) }
+        if name.hasPrefix("--") {
+          invalid.append([name + "= \t"])
+          let literal = try router.program.resolve(arguments: prefix + [name + "=--help"])
+          #expect(literal.parsedValues.option(option.label) == "--help")
+        }
         for empty in [[name, ""], [name + "="]] {
           if clearsField {
             let values = try router.program.resolve(arguments: prefix + empty).parsedValues
@@ -103,8 +126,6 @@ func registeredOptionsRequireValuesAndHonorHelp() async throws {
       }
     }
 
-    let names = (signature.options.map(\.names) + signature.flags.map(\.names))
-      .flatMap(CompletionGenerator.names)
     let (output, _) = await StdoutCapture.capture {
       for name in names {
         for flag in ["--help", "-h"] {
@@ -150,16 +171,20 @@ func helpSelectsMostSpecificCommand(arguments: [String], command: String) throws
 @Test
 func argumentBoundaryKeepsLiteralValuesAndRejectsEmptyRepeats() throws {
   let router = CommandRouter()
-  let send = try router.program.resolve(arguments: ["imsg", "send", "--text=--help"])
-  #expect(send.parsedValues.option("text") == "--help")
+  for literal in ["--help", "-h=foo", "--unknown-flag", "-j"] {
+    let send = try router.program.resolve(arguments: ["imsg", "send", "--text=" + literal])
+    #expect(send.parsedValues.option("text") == literal)
+  }
+  expectUsageError(router, ["imsg", "send", "--text", "--to=Milk\n- eggs"], naming: "--text")
   let sticker = try router.program.resolve(arguments: ["imsg", "send-sticker", "--rotation=-15"])
   #expect(sticker.parsedValues.option("rotation") == "-15")
   let watch = ["imsg", "watch", "--participants"]
-  for tail in [[",,"], ["+123", ""], ["+123", "-456"], ["+123", "--participants", "--json"]] {
+  for tail in [[",,"], ["+123", ""], ["+123", "--participants", "--json"]] {
     expectUsageError(router, watch + tail, naming: "--participants")
   }
-  let valid = try router.program.resolve(arguments: watch + ["+123,+456", "+789", "--json"])
-  #expect(try valid.parsedValues.messageFilter().participants == ["+123", "+456", "+789"])
+  let valid = try router.program.resolve(arguments: watch + ["+123,+456", "-789", "--json"])
+  #expect(try valid.parsedValues.messageFilter().participants == ["+123", "+456", "-789"])
+  #expect(valid.parsedValues.flag("jsonOutput"))
   expectUsageError(router, ["imsg", "name-photo", "status", "--last-name="], naming: "--last-name")
   expectUsageError(router, ["imsg", "history", "--db=", "--chat-id"], naming: "--db")
   expectUsageError(router, ["imsg", "--db", "", "history"], naming: "--db")
@@ -171,9 +196,6 @@ func argumentBoundaryKeepsLiteralValuesAndRejectsEmptyRepeats() throws {
   ])
   #expect(misplaced.status == 1)
   #expect(misplaced.output.isEmpty)
-  let negative = try runIMsgProcess(["completions", "-1", "--version"])
-  #expect(negative.status == 1)
-  #expect(negative.error.contains("after --"))
   let blank = try runIMsgProcess(["--version", "--", " "])
   #expect(blank.status == 1)
   #expect(blank.output.isEmpty)
@@ -181,7 +203,7 @@ func argumentBoundaryKeepsLiteralValuesAndRejectsEmptyRepeats() throws {
   for query in [
     ["completions", "fish", "-V"], ["--version", "completions", "fish"],
     ["completions", "--version"], ["--version", "--json"], ["--verbose", "-V"],
-    ["--version", "--"],
+    ["--version", "--"], ["completions", "-1", "--version"], ["history", "--db", "- file", "-V"],
   ] {
     let result = try runIMsgProcess(query)
     #expect(result.status == 0)
@@ -195,4 +217,17 @@ func argumentBoundaryDoesNotMistakeMissingValuesForVersion(arguments: [String]) 
   #expect(result.status == 1)
   #expect(result.output.isEmpty)
   #expect(result.error.contains(arguments[0].split(separator: "=")[0]))
+}
+
+@Test
+func dashLeadingParticipantStillFiltersHistory() throws {
+  let file = URL(fileURLWithPath: try CommandTestDatabase.makePath())
+  defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+  let result = try runIMsgProcess([
+    "history", "--db", file.path, "--chat-id", "1", "--no-contacts",
+    "--participants", "- other", "--json",
+  ])
+  #expect(result.status == 0)
+  #expect(result.error.isEmpty)
+  #expect(result.output.isEmpty)
 }

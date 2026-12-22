@@ -75,7 +75,9 @@ For SMS, enable Text Message Forwarding on the paired iPhone. `imsg send` uses M
 
 `imsg help <command>` and `imsg <command> --help` show usage without running the command. Use `--help` or `-h` anywhere before `--`, including after an action such as `imsg poll vote -h`.
 
-Supply a nonblank value for each option that takes one. Omit optional filters to leave them off. Missing or blank values exit with status 1 before the command runs. Only `chat-name --name ""` and `name-photo set --last-name ""` accept an empty string to clear a field. For values starting with a dash, use `--option=value` (for example, `--rotation=-15`) or put positional arguments after `--`.
+Supply a nonblank value for each option that takes one. Omit optional filters to leave them off. Missing or blank values exit with status 1 before the command runs. Only `chat-name --name ""` and `name-photo set --last-name ""` accept an empty string to clear a field.
+
+Negative numbers and text starting with a dash work with a space, as in `--rotation -15` and `--text "- milk"`. If the value is a registered flag or looks like a long option, attach it with `=` (for example, `--text=--help`). Use `--` before literal positional arguments that look like flags.
 
 `--json` emits one JSON object per line. Human progress and warnings stay on stderr, so stdout remains safe to stream. Pipe finite commands through `jq -s` when you want one array.
 
