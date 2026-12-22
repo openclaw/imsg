@@ -376,8 +376,6 @@ private func insertSearchMessage(
 
 @Test
 func longRepeatedPatternMessage() throws {
-  // Test the exact pattern that causes crashes: repeated "aaaaaaaaaaaa " pattern
-  // This reproduces the UInt8 overflow bug when segment.count > 256
   let db = try Connection(.inMemory)
   try db.execute(
     """
