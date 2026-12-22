@@ -63,7 +63,6 @@ static NSUInteger legacyInitializations;
 + (id)messageFromIMMessageItem:(ReplyTestItem *)item sender:(id)sender subject:(id)subject {
     ReplyTestMessage *message = [self new];
     message.item = item;
-    // IMMessage's subject argument is a handle; the subject line comes from the item.
     message.messageSubject = item.subject
         ? [[NSAttributedString alloc] initWithString:item.subject] : nil;
     message.threadIdentifier = item.threadIdentifier;
@@ -127,7 +126,6 @@ int main(void) {
         NSObject *parent = [NSObject new];
         NSString *thread = @"0:0:12:parent-guid";
 
-        // Native text replies are ordinary visible messages with separate thread metadata.
         for (NSNumber *mode in @[@0, @1, @2]) {
             itemConstructionAvailable = mode.integerValue == 0;
             modernConstructionAvailable = mode.integerValue != 2;
@@ -189,7 +187,6 @@ int main(void) {
                   @"Audio and attachment replies retain their distinct flags");
         }
 
-        // Actual reactions and attached stickers must retain their association semantics.
         for (NSNumber *type in @[@1000, @2000, @2001, @3001]) {
             NSDictionary *summary = @{ @"amc": @1, @"ams": @"parent text" };
             associatedInitializations = 0;

@@ -1,5 +1,3 @@
-// Non-sending probe using real IMCore classes: make test-native-replies.
-// Constructs synthetic messages without resolving a conversation or opening chat.db.
 #import "../../Sources/IMsgHelper/IMsgInjected.m"
 
 int main(void) {
