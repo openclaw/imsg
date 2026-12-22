@@ -124,8 +124,6 @@ enum AttachmentResolver {
     }
   }
 
-  /// Default bound for external converters (ffmpeg). Hung converters must not
-  /// block attachment metadata resolution indefinitely.
   static let conversionProcessTimeout: TimeInterval = ProcessTimeout.defaultTimeout
 
   static func runConversionProcess(
@@ -189,8 +187,6 @@ enum AttachmentResolver {
         .map { String(format: "%02x", $0) }
         .joined()
     #else
-      // Linux Swift does not ship CryptoKit. This digest only names cache files;
-      // it is not used as a security boundary, so stable FNV-1a is enough.
       var hash: UInt64 = 14_695_981_039_346_656_037
       for byte in token.utf8 {
         hash ^= UInt64(byte)
