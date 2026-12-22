@@ -66,7 +66,6 @@ func messagesUseDestinationCallerIDWhenSenderMissing() throws {
 private let localAccount = "+15550000001"
 private let peer = "+15550000002"
 
-// Since macOS 13, outgoing 1:1 rows carry the recipient's handle_id instead of 0.
 private func makeDirectChatStore(withUnresolvedIncomingReaction: Bool = false) throws
   -> MessageStore
 {
