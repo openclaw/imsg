@@ -72,7 +72,6 @@ int main(void) {
                   [@"Placement must be refused: " stringByAppendingString:[value description]]);
         }
 
-        // The handler refuses placement before it reads the file or probes IMCore.
         NSDictionary *response = sendSticker(nil, placement(@{}));
         check([response[@"success"] isEqual:@NO]
                   && [response[@"error"] isEqualToString:@"placement requires selectedMessageGuid"]
