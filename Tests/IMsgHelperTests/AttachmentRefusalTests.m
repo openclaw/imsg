@@ -28,8 +28,6 @@ static NSDictionary *stickerParams(NSDictionary *overrides) {
 
 int main(void) {
     @autoreleasepool {
-        // A refusal before dispatch says nothing was sent, so the caller can
-        // try again or send another way instead of treating it as maybe sent.
         checkNotStarted(handleSendAttachment(1, @{@"filePath": @"/nonexistent/file.png"}),
                         @"Missing chatGuid", @"An attachment without a chat was not started");
         checkNotStarted(handleSendAttachment(2, @{@"chatGuid": @"iMessage;-;+15550000000",
