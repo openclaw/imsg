@@ -46,23 +46,19 @@ public enum IMsgBridgeProtocol {
 /// reference vocabulary so traffic shape stays familiar, but each handler is a
 /// local rewrite inside `Sources/IMsgHelper/IMsgInjected.m`.
 public enum BridgeAction: String, Sendable, CaseIterable {
-  // Liveness
   case ping
   case status
   case listChats = "list_chats"
 
-  // Typing
-  case typing  // legacy compound: { handle, typing: bool }
+  case typing
   case startTyping = "start-typing"
   case stopTyping = "stop-typing"
   case checkTypingStatus = "check-typing-status"
 
-  // Read
-  case read  // legacy
+  case read
   case markChatRead = "mark-chat-read"
   case markChatUnread = "mark-chat-unread"
 
-  // Send
   case sendMessage = "send-message"
   case sendScheduledMessage = "send-scheduled-message"
   case sendRichLink = "send-rich-link"
@@ -76,12 +72,10 @@ public enum BridgeAction: String, Sendable, CaseIterable {
   case sendReaction = "send-reaction"
   case notifyAnyways = "notify-anyways"
 
-  // Mutate
   case editMessage = "edit-message"
   case unsendMessage = "unsend-message"
   case deleteMessage = "delete-message"
 
-  // Chat management
   case addParticipant = "add-participant"
   case removeParticipant = "remove-participant"
   case setDisplayName = "set-display-name"
@@ -90,7 +84,6 @@ public enum BridgeAction: String, Sendable, CaseIterable {
   case deleteChat = "delete-chat"
   case createChat = "create-chat"
 
-  // Introspection
   case searchMessages = "search-messages"
   case getAccountInfo = "get-account-info"
   case getNicknameInfo = "get-nickname-info"
@@ -100,7 +93,6 @@ public enum BridgeAction: String, Sendable, CaseIterable {
   case checkImessageAvailability = "check-imessage-availability"
   case downloadPurgedAttachment = "download-purged-attachment"
 
-  // Messages in iCloud
   case getICloudSyncStatus = "get-icloud-sync-status"
   case startICloudSync = "start-icloud-sync"
 
