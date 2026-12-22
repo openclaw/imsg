@@ -45,6 +45,8 @@ imsg history --chat-id 42 --participants "+14155551212,jane@example.com" --json
 
 Match is on the message's `sender` (raw handle), not the resolved contact name. Pass a comma-separated list.
 
+For both `history` and `watch`, omit `--participants` to include everyone. Each occurrence needs at least one handle. A missing, blank, or comma-only value exits with status 1 before opening the database.
+
 ## Attachments
 
 JSON history always includes attachment metadata: filename, UTI, MIME type, byte count, and resolved on-disk path. `--attachments` also displays attachments in human-readable output:

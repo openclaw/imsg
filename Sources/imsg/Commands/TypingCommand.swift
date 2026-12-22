@@ -64,7 +64,6 @@ enum TypingCommand {
       chatGUID: values.option("chatGUID") ?? ""
     )
     let stopFlag = try parseStopFlag(values.option("stop"))
-    let durationRaw = values.option("duration") ?? ""
     let serviceRaw = values.option("service") ?? "imessage"
 
     try ChatTargetResolver.validateRecipientRequirements(
@@ -106,7 +105,7 @@ enum TypingCommand {
       return
     }
 
-    if !durationRaw.isEmpty {
+    if let durationRaw = values.option("duration") {
       let seconds = try parseDurationToSeconds(durationRaw)
       try await typeForDuration(resolvedIdentifier, seconds)
       if runtime.jsonOutput {

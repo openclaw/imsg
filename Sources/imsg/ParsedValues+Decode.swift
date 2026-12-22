@@ -24,6 +24,11 @@ extension ParsedValues {
     options[label]?.last
   }
 
+  func requiredOption(_ label: String, name: String? = nil) throws -> String {
+    guard let value = option(label) else { throw ParsedValuesError.missingOption(name ?? label) }
+    return value
+  }
+
   func optionValues(_ label: String) -> [String] {
     options[label] ?? []
   }

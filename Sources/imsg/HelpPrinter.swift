@@ -9,8 +9,8 @@ struct HelpPrinter {
     }
   }
 
-  static func printCommand(rootName: String, spec: CommandSpec) {
-    for line in renderCommand(rootName: rootName, spec: spec) {
+  static func printCommand(rootName: String, spec: CommandSpec, action: String? = nil) {
+    for line in renderCommand(rootName: rootName, spec: spec, action: action) {
       StdoutWriter.writeLine(line)
     }
   }
@@ -32,21 +32,25 @@ struct HelpPrinter {
     return lines
   }
 
-  static func renderCommand(rootName: String, spec: CommandSpec) -> [String] {
+  static func renderCommand(rootName: String, spec: CommandSpec, action: String? = nil) -> [String]
+  {
     var lines: [String] = []
-    lines.append("\(rootName) \(spec.name)")
+    let path = [rootName, spec.name, action].compactMap { $0 }.joined(separator: " ")
+    lines.append(path)
     lines.append(spec.abstract)
     if let discussion = spec.discussion, !discussion.isEmpty {
       lines.append("\n\(discussion)")
     }
     lines.append("")
     lines.append("Usage:")
-    lines.append("  \(rootName) \(spec.name) \(usageFragment(for: spec.signature))")
+    let arguments = spec.signature.arguments.dropFirst(action == nil ? 0 : 1)
+    let usage = usageFragment(for: spec.signature, arguments: arguments)
+    lines.append("  \(path) \(usage)")
     lines.append("")
 
-    if !spec.signature.arguments.isEmpty {
+    if !arguments.isEmpty {
       lines.append("Arguments:")
-      for arg in spec.signature.arguments {
+      for arg in arguments {
         let optionalMark = arg.isOptional ? "?" : ""
         lines.append("  \(arg.label)\(optionalMark)\t\(arg.help ?? "")")
       }
@@ -68,18 +72,23 @@ struct HelpPrinter {
       lines.append("")
     }
 
-    if !spec.usageExamples.isEmpty {
+    let examples = spec.usageExamples.filter {
+      action == nil || $0.hasPrefix(path + " ") || $0 == path
+    }
+    if !examples.isEmpty {
       lines.append("Examples:")
-      for example in spec.usageExamples {
+      for example in examples {
         lines.append("  \(example)")
       }
     }
     return lines
   }
 
-  private static func usageFragment(for signature: CommandSignature) -> String {
+  private static func usageFragment(
+    for signature: CommandSignature, arguments: ArraySlice<ArgumentDefinition>
+  ) -> String {
     var parts: [String] = []
-    for argument in signature.arguments {
+    for argument in arguments {
       let token = argument.isOptional ? "[\(argument.label)]" : "<\(argument.label)>"
       parts.append(token)
     }
@@ -90,18 +99,7 @@ struct HelpPrinter {
   }
 
   private static func formatNames(_ names: [CommanderName], expectsValue: Bool) -> String {
-    let parts = names.map { name -> String in
-      switch name {
-      case .short(let char):
-        return "-\(char)"
-      case .long(let value):
-        return "--\(value)"
-      case .aliasShort(let char):
-        return "-\(char)"
-      case .aliasLong(let value):
-        return "--\(value)"
-      }
-    }
+    let parts = names.map(\.spelling)
     let suffix = expectsValue ? " <value>" : ""
     return parts.joined(separator: ", ") + suffix
   }

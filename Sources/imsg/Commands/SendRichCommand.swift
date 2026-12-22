@@ -78,9 +78,7 @@ enum SendRichCommand {
       try await RichLinkPreparer.prepare(rawURL)
     }
   ) async throws {
-    guard let chat = values.option("chat"), !chat.isEmpty else {
-      throw ParsedValuesError.missingOption("chat")
-    }
+    let chat = try values.requiredOption("chat")
     let part = try values.optionInt("part", minimum: 0) ?? 0
     let text = values.option("text") ?? ""
     let file = values.option("file") ?? ""
@@ -112,11 +110,11 @@ enum SendRichCommand {
     if let preparedRichLink {
       params["richLinkPreview"] = preparedRichLink.bridgePayload
     }
-    if let effect = values.option("effect"), !effect.isEmpty {
+    if let effect = values.option("effect") {
       params["effectId"] = ExpressiveSendEffect.expand(effect)
     }
-    if let subject = values.option("subject"), !subject.isEmpty { params["subject"] = subject }
-    if let reply = values.option("replyTo"), !reply.isEmpty {
+    if let subject = values.option("subject") { params["subject"] = subject }
+    if let reply = values.option("replyTo") {
       params["selectedMessageGuid"] = reply
     }
 
@@ -124,9 +122,9 @@ enum SendRichCommand {
     // inline JSON via --format or a file path via --format-file. Format:
     //   [{"start":0,"length":5,"styles":["bold","italic"]}, ...]
     let formatRaw: String?
-    if let inline = values.option("format"), !inline.isEmpty {
+    if let inline = values.option("format") {
       formatRaw = inline
-    } else if let path = values.option("formatFile"), !path.isEmpty {
+    } else if let path = values.option("formatFile") {
       formatRaw = try String(contentsOfFile: path, encoding: .utf8)
     } else {
       formatRaw = nil

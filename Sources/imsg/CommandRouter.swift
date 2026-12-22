@@ -6,7 +6,7 @@ struct CommandRouter {
   let rootName = "imsg"
   let version: String
   let specs: [CommandSpec]
-  let program: Program
+  let program: CommandProgram
 
   init() {
     self.version = CommandRouter.resolveVersion()
@@ -58,10 +58,12 @@ struct CommandRouter {
       name: rootName,
       abstract: "Send and read iMessage / SMS from the terminal",
       discussion: nil,
-      signature: CommandSignature(),
+      signature: CommandSignatures.withRuntimeFlags(
+        CommandSignature(
+          options: CommandSignatures.baseOptions(), flags: [CommandSignatures.versionFlag])),
       subcommands: specs.map { $0.descriptor }
     )
-    self.program = Program(descriptors: [descriptor])
+    self.program = CommandProgram(root: descriptor)
   }
 
   func run() async -> Int32 {
@@ -69,19 +71,25 @@ struct CommandRouter {
   }
 
   func run(argv: [String]) async -> Int32 {
-    let argv = normalizeArguments(argv)
-    let options = argv.prefix { $0 != "--" }
-    if options.contains("--version") || options.contains("-V") {
-      StdoutWriter.writeLine(version)
-      return 0
+    let arguments = argv.dropFirst()
+    let options = arguments.prefix { $0 != "--" }
+    let helpFlag = options.contains("--help") || options.contains("-h")
+    if arguments.isEmpty || helpFlag || options.first == "help" {
+      return printHelp(
+        for: options, literal: arguments.dropFirst(options.count + 1).first,
+        explicitTopic: !helpFlag && options.first == "help")
     }
-    if argv.count <= 1 || options.contains("--help") || options.contains("-h") {
-      printHelp(for: argv)
-      return 0
-    }
-
     do {
-      let invocation = try program.resolve(arguments: argv)
+      if options.contains(where: CommandProgram.isVersion) {
+        try program.validateVersionRequest(arguments)
+        StdoutWriter.writeLine(version)
+        return 0
+      }
+      let invocation = try program.resolve(arguments: [rootName] + arguments)
+      if invocation.parsedValues.flag("version") {
+        StdoutWriter.writeLine(version)
+        return 0
+      }
       guard let commandName = invocation.path.last,
         let spec = specs.first(where: { $0.name == commandName })
       else {
@@ -116,34 +124,41 @@ struct CommandRouter {
     FileHandle.standardError.write(Data((message + "\n").utf8))
   }
 
-  private func normalizeArguments(_ argv: [String]) -> [String] {
-    guard !argv.isEmpty else { return argv }
-    var copy = argv
-    copy[0] = URL(fileURLWithPath: argv[0]).lastPathComponent
-    return copy
+  private func printHelp(for options: ArraySlice<String>, literal: String?, explicitTopic: Bool)
+    -> Int32
+  {
+    var topics = options.dropFirst(options.first == "help" ? 1 : 0)
+    guard let command = nextTopic(in: &topics, signature: program.root.signature),
+      let spec = specs.first(where: { $0.name == command })
+    else {
+      if explicitTopic && options.count > 1 {
+        writeDiagnostic("Unknown help topic. Run 'imsg help' to list commands.")
+        return 1
+      }
+      HelpPrinter.printRoot(version: version, rootName: rootName, commands: specs)
+      return 0
+    }
+    let topic = nextTopic(in: &topics, signature: spec.signature.flattened()) ?? literal
+    let action = topic.flatMap { spec.actions.contains($0) ? $0 : nil }
+    if explicitTopic && topic != nil && action == nil {
+      writeDiagnostic("Unknown help topic. Run 'imsg help \(command)' for details.")
+      return 1
+    }
+    HelpPrinter.printCommand(rootName: rootName, spec: spec, action: action)
+    return 0
   }
 
-  private func printHelp(for argv: [String]) {
-    let path = helpPath(from: argv)
-    if path.count <= 1 {
-      HelpPrinter.printRoot(version: version, rootName: rootName, commands: specs)
-      return
+  private func nextTopic(in tokens: inout ArraySlice<String>, signature: CommandSignature)
+    -> String?
+  {
+    let options = signature.valueOptionNames
+    while let token = tokens.popFirst() {
+      if !token.hasPrefix("-") { return token }
+      if options.contains(token), let value = tokens.first, !value.hasPrefix("-") {
+        tokens.removeFirst()
+      }
     }
-    if let spec = specs.first(where: { $0.name == path[1] }) {
-      HelpPrinter.printCommand(rootName: rootName, spec: spec)
-    } else {
-      HelpPrinter.printRoot(version: version, rootName: rootName, commands: specs)
-    }
-  }
-
-  private func helpPath(from argv: [String]) -> [String] {
-    var path: [String] = []
-    for token in argv {
-      if token == "--help" || token == "-h" { continue }
-      if token.hasPrefix("-") { break }
-      path.append(token)
-    }
-    return path
+    return nil
   }
 
   private static func resolveVersion() -> String {

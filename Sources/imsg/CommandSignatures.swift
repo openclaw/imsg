@@ -1,6 +1,9 @@
 import Commander
 
 enum CommandSignatures {
+  static let versionFlag = FlagDefinition.make(
+    label: "version", names: [.long("version"), .short("V")])
+
   static func baseOptions() -> [OptionDefinition] {
     [
       .make(
@@ -31,5 +34,14 @@ enum CommandSignatures {
 
   static func withRuntimeFlags(_ signature: CommandSignature) -> CommandSignature {
     signature.withStandardRuntimeFlags()
+  }
+}
+
+extension CommanderName {
+  var spelling: String {
+    switch self {
+    case .short(let value), .aliasShort(let value): "-\(value)"
+    case .long(let value), .aliasLong(let value): "--\(value)"
+    }
   }
 }
