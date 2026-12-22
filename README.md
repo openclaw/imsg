@@ -1,4 +1,7 @@
-# imsg 💬 — Messages, piped.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-banner-dark.png">
+  <img src="docs/assets/readme-banner-light.png" alt="imsg: Messages, piped. A group chat on one side of a pipe, and the same messages printed by imsg history on the other.">
+</picture>
 
 [![CI](https://img.shields.io/github/actions/workflow/status/openclaw/imsg/ci.yml?branch=main&style=flat-square&label=ci)](https://github.com/openclaw/imsg/actions/workflows/ci.yml)
 [![GitHub release](https://img.shields.io/github/v/release/openclaw/imsg?style=flat-square)](https://github.com/openclaw/imsg/releases/latest)
@@ -8,9 +11,9 @@
 [![Homebrew](https://img.shields.io/badge/Homebrew-steipete%2Ftap-FBB040?style=flat-square&logo=homebrew&logoColor=black)](https://github.com/steipete/homebrew-tap)
 [![Docs](https://img.shields.io/badge/docs-imsg.sh-4B5563?style=flat-square)](https://imsg.sh)
 
-![imsg banner](docs/assets/readme-banner.jpg)
+**imsg** reads, watches and sends iMessage and SMS from the terminal on macOS. It reads the local Messages database, sends through Messages.app, and speaks JSON for your scripts.
 
-`imsg` is a Swift CLI for reading, watching, and sending iMessage and SMS from macOS. It reads the local Messages database, sends through Messages.app automation, and exposes NDJSON and JSON-RPC for scripts and agents.
+[Install](#install) · [Quick start](#quick-start) · [Permissions](#permissions) · [Documentation](https://imsg.sh) · [Changelog](CHANGELOG.md)
 
 ```bash
 imsg chats --limit 10 --json | jq -s

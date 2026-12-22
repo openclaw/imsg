@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="imsg: Messages, piped">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34c759"/><stop offset=".6" stop-color="#0a84ff"/><stop offset="1" stop-color="#5e5ce6"/></linearGradient><linearGradient id="v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34c759"/><stop offset=".55" stop-color="#0a84ff"/><stop offset="1" stop-color="#5e5ce6"/></linearGradient></defs>
+<rect width="1200" height="630" fill="#f3f5fb"/>
+<g transform="translate(64 60) scale(1.875)"><rect width="64" height="64" rx="14" fill="url(#g)"/><path fill="#fff" d="M32 14.4c-9.9 0-17.9 6.4-17.9 14.3 0 4.7 2.8 8.8 7.1 11.5-.3 1.9-.9 4.1-2.1 5.8 3.4-.4 6.1-1.9 7.8-3.5 1.6.4 3.3.7 5.1.7 9.9 0 17.9-6.4 17.9-14.5S41.9 14.4 32 14.4z"/></g>
+<text x="216" y="152" font-family="'Helvetica Neue', -apple-system, Helvetica, Arial, sans-serif" font-size="104" font-weight="700" letter-spacing="-4" fill="#1c1c1e">imsg</text>
+<text x="1136" y="112" text-anchor="end" font-family="'Helvetica Neue', -apple-system, Helvetica, Arial, sans-serif" font-size="38" font-weight="700" letter-spacing="-.6" fill="#1c1c1e">Messages, piped.</text>
+<text x="1136" y="156" text-anchor="end" font-family="'Helvetica Neue', -apple-system, Helvetica, Arial, sans-serif" font-size="25" fill="#5f616b">imsg.sh</text>
+<rect x="72" y="232" width="520" height="70" rx="35.0" fill="#ffffff"/><g transform="translate(72 302) scale(-1.591 1.591)"><path d="M-24-3C-14-1-6 3 4 5-3 0-4-8-4-19z" fill="#ffffff"/></g><text x="92" y="277.1" font-family="'Helvetica Neue', -apple-system, Helvetica, Arial, sans-serif" font-size="29" fill="#1c1c1e">Doors open at 7. Popcorn is on me</text>
+<rect x="904" y="232" width="226" height="70" rx="35.0" fill="#0a7cff"/><g transform="translate(1130 302) scale(1.591 1.591)"><path d="M-24-3C-14-1-6 3 4 5-3 0-4-8-4-19z" fill="#0a7cff"/></g><text x="924" y="277.1" font-family="'Helvetica Neue', -apple-system, Helvetica, Arial, sans-serif" font-size="29" fill="#ffffff">On my way!</text>
+<rect x="64" y="348" width="1072" height="218" rx="18" fill="#1c1c1e"/>
+<text x="98" y="402" font-family="Menlo, 'SF Mono', monospace" font-size="22" xml:space="preserve"><tspan fill="#8e8e93">$ </tspan><tspan fill="#4aa3ff" font-weight="700">imsg</tspan><tspan fill="#f5f5f7"> history --chat-id 1 --json | jq -r .text</tspan></text>
+<text x="98" y="446" font-family="Menlo, 'SF Mono', monospace" font-size="22" fill="#d1d1d6">On my way!</text>
+<text x="98" y="484" font-family="Menlo, 'SF Mono', monospace" font-size="22" fill="#d1d1d6">Saving you two seats</text>
+<text x="98" y="522" font-family="Menlo, 'SF Mono', monospace" font-size="22" fill="#d1d1d6">Doors open at 7. Popcorn is on me</text>
+</svg>
