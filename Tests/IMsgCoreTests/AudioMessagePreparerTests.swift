@@ -60,7 +60,6 @@ func audioMessagePreparerConvertsMP3ToNativeVoiceAudio() throws {
     AudioFileGetProperty(audio, kAudioFilePropertyEstimatedDuration, &size, &duration) == noErr)
   #expect(duration > 0.4 && duration < 0.7)
 
-  // CAF inputs are supported too; extension alone must never bypass codec normalization.
   let second = try AudioMessagePreparer.prepare(at: output, destinationRoot: directory)
   #expect(second != output)
   #expect(FileManager.default.fileExists(atPath: output))
