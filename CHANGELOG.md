@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refresh phone number metadata to 9.0.46 with PhoneNumberKit 5.1.1.
+
 - CI: wait seven days before Dependabot proposes routine GitHub Actions updates.
 
 - Batch Contacts lookups for chat lists, history and search so polling checks authorization once per warm page while still honoring revocation on the next request. Thanks @Vesely (#475).
