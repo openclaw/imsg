@@ -39,7 +39,6 @@ struct IMsgBridgeProtocolTests {
     #expect(BridgeReactionKind.laugh.associatedMessageType == 2003)
     #expect(BridgeReactionKind.emphasize.associatedMessageType == 2004)
     #expect(BridgeReactionKind.question.associatedMessageType == 2005)
-    // Removal kinds are exactly +1000.
     for kind in BridgeReactionKind.allCases where !kind.rawValue.hasPrefix("remove-") {
       let removeName = "remove-\(kind.rawValue)"
       let remove = BridgeReactionKind(rawValue: removeName)
