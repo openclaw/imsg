@@ -63,4 +63,12 @@ func attachmentsByMessagesReportsConvertedMetadata() throws {
   #expect(attachmentsByMessageID[2]?.first?.originalPath == source.path)
   #expect(attachmentsByMessageID[2]?.first?.convertedPath == converted.path)
   #expect(attachmentsByMessageID[2]?.first?.convertedMimeType == "audio/mp4")
+
+  let fixedDate = Date(timeIntervalSince1970: 1_700_000_000)
+  try FileManager.default.setAttributes([.modificationDate: fixedDate], ofItemAtPath: source.path)
+  let originalSizeURL = AttachmentResolver.convertedURL(for: source.path, targetExtension: "m4a")
+  try Data("larger caf".utf8).write(to: source)
+  try FileManager.default.setAttributes([.modificationDate: fixedDate], ofItemAtPath: source.path)
+  let largerSizeURL = AttachmentResolver.convertedURL(for: source.path, targetExtension: "m4a")
+  #expect(largerSizeURL != originalSizeURL)
 }
