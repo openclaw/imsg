@@ -37,8 +37,6 @@ static NSUInteger dispatchCount;
 @implementation ReplyPart
 @end
 
-// Stand-ins for the non-part items Messages renders for a retracted parent
-// and for an associated message such as a poll vote.
 @interface ReplyRetraction : NSObject
 @property NSString *guid;
 @end
