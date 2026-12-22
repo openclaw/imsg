@@ -13,7 +13,6 @@ struct IMsgEventTailerTests {
   func replayKeepsSplitUTF8AndFollowingRecordsInOrder() async throws {
     try await withEventFile { path in
       let prefix = #"{"event":"large","data":{"value":""#
-      // Split the four-byte character across reads, then end this line in a third read.
       let value =
         String(repeating: "x", count: 8191 - prefix.utf8.count) + "🚲"
         + String(repeating: "y", count: 8192)
@@ -221,7 +220,6 @@ struct IMsgEventTailerTests {
         _ = try await iterator.next()
         Issue.record("expected overflow")
       } catch is IMsgEventTailerOverflowError {
-        // Accepted events drain before the typed terminal overflow.
       }
       let stopCount = await stopped.callCount()
       #expect(stopCount == 1)
