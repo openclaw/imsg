@@ -38,9 +38,7 @@ enum ChatCreateCommand {
   }
 
   static func run(values: ParsedValues, runtime: RuntimeOptions) async throws {
-    guard let raw = values.option("addresses"), !raw.isEmpty else {
-      throw ParsedValuesError.missingOption("addresses")
-    }
+    let raw = try values.requiredOption("addresses")
     let addresses = raw.split(separator: ",").map {
       String($0).trimmingCharacters(in: .whitespaces)
     }
@@ -56,8 +54,8 @@ enum ChatCreateCommand {
       "addresses": addresses,
       "service": "iMessage",
     ]
-    if let text = values.option("text"), !text.isEmpty { params["message"] = text }
-    if let name = values.option("name"), !name.isEmpty { params["displayName"] = name }
+    if let text = values.option("text") { params["message"] = text }
+    if let name = values.option("name") { params["displayName"] = name }
 
     _ = try await BridgeOutput.invokeAndEmit(
       action: .createChat, params: params, runtime: runtime
@@ -79,7 +77,7 @@ enum ChatNameCommand {
       CommandSignature(
         options: CommandSignatures.baseOptions() + [
           .make(label: "chat", names: [.long("chat")], help: "chat guid"),
-          .make(label: "name", names: [.long("name")], help: "new display name"),
+          .make(label: "name", names: [.long("name")], help: "new display name (empty to clear)"),
         ]
       )
     ),
@@ -89,12 +87,8 @@ enum ChatNameCommand {
   }
 
   static func run(values: ParsedValues, runtime: RuntimeOptions) async throws {
-    guard let chat = values.option("chat"), !chat.isEmpty else {
-      throw ParsedValuesError.missingOption("chat")
-    }
-    guard let name = values.option("name") else {
-      throw ParsedValuesError.missingOption("name")
-    }
+    let chat = try values.requiredOption("chat")
+    let name = try values.requiredOption("name")
     let params: [String: Any] = ["chatGuid": chat, "newName": name]
     _ = try await BridgeOutput.invokeAndEmit(
       action: .setDisplayName, params: params, runtime: runtime
@@ -132,11 +126,9 @@ enum ChatPhotoCommand {
     stageAttachment: @escaping (String) throws -> String =
       MessageSender.stageAttachmentForMessagesApp
   ) async throws {
-    guard let chat = values.option("chat"), !chat.isEmpty else {
-      throw ParsedValuesError.missingOption("chat")
-    }
+    let chat = try values.requiredOption("chat")
     var params: [String: Any] = ["chatGuid": chat]
-    if let file = values.option("file"), !file.isEmpty {
+    if let file = values.option("file") {
       let expanded = (file as NSString).expandingTildeInPath
       params["filePath"] = try stageAttachment(expanded)
     }
@@ -168,12 +160,8 @@ enum ChatAddMemberCommand {
   }
 
   static func run(values: ParsedValues, runtime: RuntimeOptions) async throws {
-    guard let chat = values.option("chat"), !chat.isEmpty else {
-      throw ParsedValuesError.missingOption("chat")
-    }
-    guard let addr = values.option("address"), !addr.isEmpty else {
-      throw ParsedValuesError.missingOption("address")
-    }
+    let chat = try values.requiredOption("chat")
+    let addr = try values.requiredOption("address")
     let params: [String: Any] = ["chatGuid": chat, "address": addr]
     _ = try await BridgeOutput.invokeAndEmit(
       action: .addParticipant, params: params, runtime: runtime
@@ -200,12 +188,8 @@ enum ChatRemoveMemberCommand {
   }
 
   static func run(values: ParsedValues, runtime: RuntimeOptions) async throws {
-    guard let chat = values.option("chat"), !chat.isEmpty else {
-      throw ParsedValuesError.missingOption("chat")
-    }
-    guard let addr = values.option("address"), !addr.isEmpty else {
-      throw ParsedValuesError.missingOption("address")
-    }
+    let chat = try values.requiredOption("chat")
+    let addr = try values.requiredOption("address")
     let params: [String: Any] = ["chatGuid": chat, "address": addr]
     _ = try await BridgeOutput.invokeAndEmit(
       action: .removeParticipant, params: params, runtime: runtime
@@ -233,9 +217,7 @@ enum ChatLeaveCommand {
   }
 
   static func run(values: ParsedValues, runtime: RuntimeOptions) async throws {
-    guard let chat = values.option("chat"), !chat.isEmpty else {
-      throw ParsedValuesError.missingOption("chat")
-    }
+    let chat = try values.requiredOption("chat")
     let params: [String: Any] = ["chatGuid": chat]
     _ = try await BridgeOutput.invokeAndEmit(
       action: .leaveChat, params: params, runtime: runtime
@@ -261,9 +243,7 @@ enum ChatDeleteCommand {
   }
 
   static func run(values: ParsedValues, runtime: RuntimeOptions) async throws {
-    guard let chat = values.option("chat"), !chat.isEmpty else {
-      throw ParsedValuesError.missingOption("chat")
-    }
+    let chat = try values.requiredOption("chat")
     let params: [String: Any] = ["chatGuid": chat]
     _ = try await BridgeOutput.invokeAndEmit(
       action: .deleteChat, params: params, runtime: runtime
@@ -298,9 +278,7 @@ enum ChatMarkCommand {
   }
 
   static func run(values: ParsedValues, runtime: RuntimeOptions) async throws {
-    guard let chat = values.option("chat"), !chat.isEmpty else {
-      throw ParsedValuesError.missingOption("chat")
-    }
+    let chat = try values.requiredOption("chat")
     let read = values.flag("read")
     let unread = values.flag("unread")
     if read && unread {

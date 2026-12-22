@@ -22,7 +22,8 @@ enum NamePhotoCommand {
         options: CommandSignatures.baseOptions() + [
           .make(label: "chat", names: [.long("chat")], help: "chat guid (status, share)"),
           .make(label: "firstName", names: [.long("first-name")], help: "first name (set)"),
-          .make(label: "lastName", names: [.long("last-name")], help: "last name (set)"),
+          .make(
+            label: "lastName", names: [.long("last-name")], help: "last name (set, empty to clear)"),
           .make(label: "photo", names: [.long("photo")], help: "image file to use as photo (set)"),
           .make(
             label: "sharing", names: [.long("sharing")],
@@ -61,9 +62,7 @@ enum NamePhotoCommand {
     default:
       throw ParsedValuesError.invalidOption("action")
     }
-    guard let chat = values.option("chat"), !chat.isEmpty else {
-      throw ParsedValuesError.missingOption("chat")
-    }
+    let chat = try values.requiredOption("chat")
 
     _ = try await BridgeOutput.invokeAndEmit(
       action: action,
@@ -98,9 +97,7 @@ enum NamePhotoCommand {
     guard values.option("chat") == nil else {
       throw ParsedValuesError.invalidOption("chat")
     }
-    guard let firstName = values.option("firstName"), !firstName.isEmpty else {
-      throw ParsedValuesError.missingOption("first-name")
-    }
+    let firstName = try values.requiredOption("firstName", name: "first-name")
     var params: [String: Any] = ["firstName": firstName]
     if let lastName = values.option("lastName") {
       params["lastName"] = lastName
@@ -111,9 +108,6 @@ enum NamePhotoCommand {
       case "off": params["sharingEnabled"] = false
       default: throw ParsedValuesError.invalidOption("sharing")
       }
-    }
-    if let photo = values.option("photo"), photo.isEmpty {
-      throw ParsedValuesError.invalidOption("photo")
     }
     try await requireNamePhotoSetCapability(invokeBridge: invokeBridge)
     if let photo = values.option("photo") {

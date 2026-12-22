@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject missing or blank CLI values before running commands. An empty `--participants` could expose everyone’s messages in history or watch, and an empty typing duration could start an indicator without a time limit. Help now takes priority even where a value is missing.
+
 ## 0.22.2 - 2026-12-22
 
 **Highlights:** Listing 500 synthetic chats with contact names over RPC took 53 ms, down from 12.9 s (median of five warm requests on one Mac). Revoking Contacts access still takes effect on the next request.

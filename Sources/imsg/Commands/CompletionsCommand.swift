@@ -10,7 +10,7 @@ enum CompletionsCommand {
     discussion: "Outputs completion scripts for bash, zsh, fish, or a Markdown CLI reference.",
     signature: CommandSignature(
       arguments: [
-        .make(label: "shell", help: "bash, zsh, fish, or llm", isOptional: true)
+        .make(label: "shell", help: "bash, zsh, fish, or llm")
       ]
     ),
     usageExamples: [
@@ -135,14 +135,7 @@ enum CompletionGenerator {
   }
 
   static func names(_ names: [CommanderName]) -> [String] {
-    names.map { name in
-      switch name {
-      case .short(let value), .aliasShort(let value):
-        return "-\(value)"
-      case .long(let value), .aliasLong(let value):
-        return "--\(value)"
-      }
-    }
+    names.map(\.spelling)
   }
 
   static func formatNames(_ commandNames: [CommanderName], expectsValue: Bool) -> String {

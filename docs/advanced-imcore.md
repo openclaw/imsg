@@ -187,7 +187,7 @@ imsg typing --to "+14155551212" --duration 30s --service imessage
 imsg typing --to "+14155551212" --stop true
 ```
 
-Displays or hides the "typing" bubble on the recipient's device.
+Displays or hides the "typing" bubble on the recipient's device. Omit `--duration` to start without a timer. A blank duration or destination is an error.
 
 `--service` accepts `imessage`, `sms`, or `auto`. The IMCore typing chat lookup normalizes across `iMessage`, `SMS`, and `any` prefixes so the same handle works on either service.
 
@@ -235,7 +235,8 @@ imsg name-photo set --first-name Ada --last-name Lovelace --photo ~/Pictures/ada
 `set` replaces the account-wide personal Name & Photo that `share` and Messages' own sharing
 send. It requires an explicit user request; never invoke it automatically to repair a missing
 profile or during startup, status, or discovery. It does not accept a chat target. Omitting
-the last name or photo removes that field; omitting `--sharing` preserves the sharing setting.
+the last name or photo removes that field. Passing `--last-name ""` also clears the last name.
+Omitting `--sharing` preserves the sharing setting.
 imsg checks `selectors.namePhotoSet` before staging or mutation, then copies the photo under
 `~/Library/Messages/Attachments/imsg`.
 Messages' sandboxed transfer agent uploads it from there and moves it into the

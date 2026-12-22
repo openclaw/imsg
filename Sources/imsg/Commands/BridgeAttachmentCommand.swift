@@ -44,12 +44,8 @@ enum SendAttachmentCommand {
       try MessageSender().send($0)
     }
   ) async throws {
-    guard let chat = values.option("chat"), !chat.isEmpty else {
-      throw ParsedValuesError.missingOption("chat")
-    }
-    guard let file = values.option("file"), !file.isEmpty else {
-      throw ParsedValuesError.missingOption("file")
-    }
+    let chat = try values.requiredOption("chat")
+    let file = try values.requiredOption("file")
     let expanded = (file as NSString).expandingTildeInPath
     let transport = values.option("transport") ?? "auto"
     guard ["auto", "dylib", "applescript"].contains(transport) else {
@@ -59,8 +55,8 @@ enum SendAttachmentCommand {
     if transport == "applescript" && audio {
       throw ParsedValuesError.invalidOption("audio")
     }
-    let replyTo = values.option("replyTo") ?? ""
-    if transport == "applescript" && !replyTo.isEmpty {
+    let replyTo = values.option("replyTo")
+    if transport == "applescript" && replyTo != nil {
       throw ParsedValuesError.invalidOption("reply-to")
     }
 
@@ -71,7 +67,7 @@ enum SendAttachmentCommand {
         "filePath": staged,
         "isAudioMessage": audio,
       ]
-      if !replyTo.isEmpty {
+      if let replyTo {
         params["selectedMessageGuid"] = replyTo
       }
       do {
@@ -80,7 +76,7 @@ enum SendAttachmentCommand {
         BridgeOutput.emit(data, runtime: runtime, summary: "send-attachment: queued (guid=\(guid))")
         return
       } catch let failure as DeliveryFailure {
-        if transport == "dylib" || audio || !replyTo.isEmpty || !failure.retrySafe {
+        if transport == "dylib" || audio || replyTo != nil || !failure.retrySafe {
           BridgeOutput.emitError(String(describing: failure), runtime: runtime)
           throw BridgeOutput.EmittedError()
         }
@@ -91,7 +87,7 @@ enum SendAttachmentCommand {
         } else {
           bridgeWasNotReady = false
         }
-        if transport == "dylib" || audio || !replyTo.isEmpty || !bridgeWasNotReady {
+        if transport == "dylib" || audio || replyTo != nil || !bridgeWasNotReady {
           BridgeOutput.emitError(String(describing: error), runtime: runtime)
           throw BridgeOutput.EmittedError()
         }

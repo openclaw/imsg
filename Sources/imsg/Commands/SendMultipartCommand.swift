@@ -39,13 +39,11 @@ enum SendMultipartCommand {
     },
     stageAttachment: @escaping AttachmentStager = MessageSender.stageAttachmentForMessagesApp
   ) async throws {
-    guard let chat = values.option("chat"), !chat.isEmpty else {
-      throw ParsedValuesError.missingOption("chat")
-    }
+    let chat = try values.requiredOption("chat")
     let partsRaw: String
-    if let inline = values.option("parts"), !inline.isEmpty {
+    if let inline = values.option("parts") {
       partsRaw = inline
-    } else if let path = values.option("partsFile"), !path.isEmpty {
+    } else if let path = values.option("partsFile") {
       partsRaw = try String(contentsOfFile: path, encoding: .utf8)
     } else {
       throw ParsedValuesError.missingOption("parts")
@@ -59,10 +57,10 @@ enum SendMultipartCommand {
     let request = try MultipartMessageParts(parts)
     let prepared = try await request.prepared(invoke: invokeBridge, stage: stageAttachment)
     var params: [String: Any] = ["chatGuid": chat, "parts": prepared]
-    if let effect = values.option("effect"), !effect.isEmpty {
+    if let effect = values.option("effect") {
       params["effectId"] = ExpressiveSendEffect.expand(effect)
     }
-    if let subject = values.option("subject"), !subject.isEmpty { params["subject"] = subject }
+    if let subject = values.option("subject") { params["subject"] = subject }
 
     _ = try await BridgeOutput.invokeAndEmit(
       action: .sendMultipart, params: params, runtime: runtime, invokeBridge: invokeBridge

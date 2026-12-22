@@ -123,12 +123,9 @@ enum PollCommand {
       throw ParsedValuesError.invalidOption("comment")
     }
     let chat = try resolveChatGUID(values: values, storeFactory: storeFactory)
-    guard let question = values.option("question"), !question.isEmpty else {
-      throw ParsedValuesError.missingOption("question")
-    }
+    let question = try values.requiredOption("question")
     let options = values.optionValues("option")
       .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-      .filter { !$0.isEmpty }
     guard options.count >= 2 else {
       throw ParsedValuesError.missingOption("option")
     }
@@ -138,7 +135,7 @@ enum PollCommand {
       "question": question,
       "options": options,
     ]
-    if let reply = values.option("replyTo"), !reply.isEmpty {
+    if let reply = values.option("replyTo") {
       params["selectedMessageGuid"] = reply
     }
 
@@ -152,8 +149,8 @@ enum PollCommand {
     // re-processed downstream, so no poll<->comment link is needed on our sends.
     // Callers set only --question; the caption comes for free, so agents need no
     // knowledge of this. --comment overrides the echoed text.
-    let comment = values.option("comment").flatMap { $0.isEmpty ? nil : $0 } ?? question
-    let wantsComment = !values.flag("noComment") && !comment.isEmpty
+    let comment = values.option("comment") ?? question
+    let wantsComment = !values.flag("noComment")
     // A bridge acknowledgement is not proof the caption row persisted, so look
     // for it. `try?`: an unreadable database means we simply do not check, and
     // must never turn that into a delivery claim either way.

@@ -212,7 +212,9 @@ Leaving a group supports both the older `leaveChat` and current `leave` IMCore
 selectors. The helper refuses conversations that Messages identifies as a direct
 chat or does not allow you to leave.
 
-`chat-photo` clears the photo when `--file` is omitted. `chat-mark` also accepts `--unread`. `chat-create` creates iMessage chats; SMS sending remains available through the standard `imsg send --service sms` path.
+`chat-name --name ""` clears the group display name. To clear a group photo, omit `--file` from `chat-photo`. An empty file path is an error.
+
+`chat-mark` also accepts `--unread`. `chat-create` creates iMessage chats. SMS sending remains available through the standard `imsg send --service sms` path.
 
 Group-photo files use the same secure staging as other attachments. The source must be a regular file reached without symlink components, and the calling process needs write access to `~/Library/Messages/Attachments/imsg/`. If macOS denies staging, grant the caller Full Disk Access as described in [Permissions](permissions.md), then restart it. Clearing a photo does not stage a file.
 

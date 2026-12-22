@@ -84,12 +84,8 @@ enum StickerCommand {
       try StickerAssetPreparer.prepare(at: $0)
     }
   ) async throws {
-    guard let chat = values.option("chat"), !chat.isEmpty else {
-      throw ParsedValuesError.missingOption("chat")
-    }
-    guard let file = values.option("file"), !file.isEmpty else {
-      throw ParsedValuesError.missingOption("file")
-    }
+    let chat = try values.requiredOption("chat")
+    let file = try values.requiredOption("file")
     let explicitPart = try values.optionInt("targetPart", name: "target-part", minimum: 0)
     let target = try StickerSendTarget.resolve(
       rawTarget: values.option("attachTo"),

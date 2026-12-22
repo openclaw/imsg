@@ -41,9 +41,7 @@ enum SearchCommand {
       )
     }
   ) async throws {
-    guard let q = values.option("query"), !q.isEmpty else {
-      throw ParsedValuesError.missingOption("query")
-    }
+    let q = try values.requiredOption("query")
     let match = values.option("match") ?? "contains"
     guard match == "contains" || match == "exact" else {
       throw ParsedValuesError.invalidOption("match")
@@ -209,9 +207,7 @@ enum WhoisCommand {
       try store.preferredService(forHandle: handle)
     }
   ) async throws {
-    guard let addr = values.option("address"), !addr.isEmpty else {
-      throw ParsedValuesError.missingOption("address")
-    }
+    let addr = try values.requiredOption("address")
 
     if values.flag("local") {
       try runLocal(
@@ -326,9 +322,7 @@ enum NicknameCommand {
       )
     }
   ) async throws {
-    guard let addr = values.option("address"), !addr.isEmpty else {
-      throw ParsedValuesError.missingOption("address")
-    }
+    let addr = try values.requiredOption("address")
 
     if values.flag("local") {
       let region = values.option("region") ?? "US"

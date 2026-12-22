@@ -43,15 +43,9 @@ enum BridgeReactCommand {
       try await IMsgBridgeClient.shared.invoke(action: action, params: params)
     }
   ) async throws {
-    guard let chat = values.option("chat"), !chat.isEmpty else {
-      throw ParsedValuesError.missingOption("chat")
-    }
-    guard let message = values.option("message"), !message.isEmpty else {
-      throw ParsedValuesError.missingOption("message")
-    }
-    guard let kind = values.option("kind"), !kind.isEmpty else {
-      throw ParsedValuesError.missingOption("kind")
-    }
+    let chat = try values.requiredOption("chat")
+    let message = try values.requiredOption("message")
+    let kind = try values.requiredOption("kind")
     let remove = values.flag("remove")
     var params: [String: Any] = [
       "chatGuid": chat,
@@ -112,15 +106,9 @@ enum EditCommand {
   }
 
   static func run(values: ParsedValues, runtime: RuntimeOptions) async throws {
-    guard let chat = values.option("chat"), !chat.isEmpty else {
-      throw ParsedValuesError.missingOption("chat")
-    }
-    guard let message = values.option("message"), !message.isEmpty else {
-      throw ParsedValuesError.missingOption("message")
-    }
-    guard let newText = values.option("newText"), !newText.isEmpty else {
-      throw ParsedValuesError.missingOption("new-text")
-    }
+    let chat = try values.requiredOption("chat")
+    let message = try values.requiredOption("message")
+    let newText = try values.requiredOption("newText", name: "new-text")
     let params: [String: Any] = [
       "chatGuid": chat,
       "messageGuid": message,
@@ -156,12 +144,8 @@ enum UnsendCommand {
   }
 
   static func run(values: ParsedValues, runtime: RuntimeOptions) async throws {
-    guard let chat = values.option("chat"), !chat.isEmpty else {
-      throw ParsedValuesError.missingOption("chat")
-    }
-    guard let message = values.option("message"), !message.isEmpty else {
-      throw ParsedValuesError.missingOption("message")
-    }
+    let chat = try values.requiredOption("chat")
+    let message = try values.requiredOption("message")
     let params: [String: Any] = [
       "chatGuid": chat,
       "messageGuid": message,
@@ -194,12 +178,8 @@ enum DeleteMessageCommand {
   }
 
   static func run(values: ParsedValues, runtime: RuntimeOptions) async throws {
-    guard let chat = values.option("chat"), !chat.isEmpty else {
-      throw ParsedValuesError.missingOption("chat")
-    }
-    guard let message = values.option("message"), !message.isEmpty else {
-      throw ParsedValuesError.missingOption("message")
-    }
+    let chat = try values.requiredOption("chat")
+    let message = try values.requiredOption("message")
     let params: [String: Any] = [
       "chatGuid": chat,
       "messageGuid": message,
@@ -231,12 +211,8 @@ enum NotifyAnywaysCommand {
   }
 
   static func run(values: ParsedValues, runtime: RuntimeOptions) async throws {
-    guard let chat = values.option("chat"), !chat.isEmpty else {
-      throw ParsedValuesError.missingOption("chat")
-    }
-    guard let message = values.option("message"), !message.isEmpty else {
-      throw ParsedValuesError.missingOption("message")
-    }
+    let chat = try values.requiredOption("chat")
+    let message = try values.requiredOption("message")
     let params: [String: Any] = ["chatGuid": chat, "messageGuid": message]
     _ = try await BridgeOutput.invokeAndEmit(
       action: .notifyAnyways, params: params, runtime: runtime

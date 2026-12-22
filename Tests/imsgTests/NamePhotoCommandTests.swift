@@ -181,15 +181,17 @@ func namePhotoSetWithoutPhotoOrSharingSendsOnlyTheName() async throws {
 
 @Test
 func namePhotoSetRejectsMissingFirstNameAndUnknownSharing() async {
-  let cases: [(options: [String: [String]], expected: String)] = [
-    ([:], "--first-name"),
-    (["firstName": ["Ada"], "sharing": ["yes"]], "sharing"),
-    (["firstName": ["Ada"], "photo": [""]], "photo"),
-    (["firstName": ["Ada"], "chat": ["iMessage;+;fixture"]], "chat"),
+  let cases: [(options: [String], expected: String)] = [
+    ([], "--first-name"),
+    (["--first-name", "Ada", "--sharing", "yes"], "--sharing"),
+    (["--first-name", "Ada", "--photo", ""], "--photo"),
+    (["--first-name", "Ada", "--chat", "iMessage;+;fixture"], "--chat"),
   ]
   for testCase in cases {
-    let values = ParsedValues(positional: ["set"], options: testCase.options, flags: [])
     do {
+      let values = try CommandRouter().program.resolve(
+        arguments: ["imsg", "name-photo", "set"] + testCase.options
+      ).parsedValues
       try await NamePhotoCommand.run(
         values: values,
         runtime: RuntimeOptions(parsedValues: values),
@@ -199,10 +201,8 @@ func namePhotoSetRejectsMissingFirstNameAndUnknownSharing() async {
         }
       )
       Issue.record("expected set to refuse \(testCase.options)")
-    } catch let error as ParsedValuesError {
-      #expect(error.description.contains(testCase.expected))
     } catch {
-      Issue.record("unexpected error: \(error)")
+      #expect(String(describing: error).contains(testCase.expected))
     }
   }
 }

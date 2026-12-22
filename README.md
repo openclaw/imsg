@@ -73,6 +73,10 @@ For SMS, enable Text Message Forwarding on the paired iPhone. `imsg send` uses M
 
 ## JSON and automation
 
+`imsg help <command>` and `imsg <command> --help` show usage without running the command. Use `--help` or `-h` anywhere before `--`, including after an action such as `imsg poll vote -h`.
+
+Supply a nonblank value for each option that takes one. Omit optional filters to leave them off. Missing or blank values exit with status 1 before the command runs. Only `chat-name --name ""` and `name-photo set --last-name ""` accept an empty string to clear a field. For values starting with a dash, use `--option=value` (for example, `--rotation=-15`) or put positional arguments after `--`.
+
 `--json` emits one JSON object per line. Human progress and warnings stay on stderr, so stdout remains safe to stream. Pipe finite commands through `jq -s` when you want one array.
 
 Numeric selectors are validated before work starts: chat IDs, limits, and poll option indices must be positive integers; message-part indices can also be zero. Malformed or overflowing values produce an error instead of selecting a default target. Defaults apply only when an option is omitted.
