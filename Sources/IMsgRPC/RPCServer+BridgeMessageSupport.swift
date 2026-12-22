@@ -94,9 +94,6 @@ func bridgeSupportsMentions(_ status: [String: Any]) -> Bool {
   return selectors?["sendMentions"] as? Bool == true
 }
 
-/// Validate `{start, length, handle}` mention ranges against `text`, in UTF-16
-/// units, and return them in text order for the bridge. Ranges must lie inside
-/// the text and must not overlap.
 func rpcMentionRanges(_ raw: [[String: Any]], text: String, name: String) throws
   -> [[String: Any]]
 {
