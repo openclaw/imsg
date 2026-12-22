@@ -188,8 +188,9 @@ actor RPCDatabaseResourceOwner {
       return
         "The configured Messages database does not exist. Create or copy chat.db at this path, then retry."
     }
-    return
-      "The configured Messages database could not be opened read-only. "
-      + "Verify the path and grant Full Disk Access to the supervising process, then retry."
+    let advice =
+      IMsgError.copiedDatabaseAdvice(path: path)
+      ?? "Verify the path and grant Full Disk Access to the supervising process, then retry."
+    return "The configured Messages database could not be opened read-only. " + advice
   }
 }

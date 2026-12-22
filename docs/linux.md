@@ -44,21 +44,43 @@ exist if you copy the attachment tree too.
 
 ## Copy A Database From macOS
 
-Do not copy a live SQLite database with plain `cp`. Use SQLite's backup command
-so the snapshot is consistent:
+Use SQLite's backup command to include committed changes from the live database's
+write-ahead log (WAL). A backup can retain WAL mode even when it has no sidecar
+files. Switch **only the new copy** to rollback journaling so a read-only client
+can open the single file without creating `-wal` and `-shm` files.
 
 ```bash
-mkdir -p /tmp/imsg-linux
-sqlite3 "$HOME/Library/Messages/chat.db" \
-  ".backup '/tmp/imsg-linux/chat.db'"
-sqlite3 /tmp/imsg-linux/chat.db 'pragma quick_check;'
+snapshot=$(mktemp -d) &&
+  sqlite3 -readonly "$HOME/Library/Messages/chat.db" ".backup '$snapshot/chat.db'" &&
+  sqlite3 "$snapshot/chat.db" 'PRAGMA journal_mode=DELETE; PRAGMA quick_check;'
 ```
 
-Then transfer `/tmp/imsg-linux/chat.db` to the Linux machine and point `imsg`
-at it:
+Expect `delete` and `ok`. Transfer `$snapshot/chat.db` to the Linux machine and
+run this from the destination directory.
 
 ```bash
 imsg chats --db ./chat.db --limit 5 --json | jq -s
+```
+
+### Open an existing standalone backup
+
+If you already have a consistent single-file SQLite backup, you can preserve
+its original point in time on macOS or Linux. Work on a new writable copy.
+Use this only for a completed backup, never for a live database, a file with
+pending WAL changes or a raw copy of an active database. If the source is
+uncertain, make a fresh SQLite backup instead.
+
+```bash
+snapshot=$(mktemp -d) &&
+  cp ./chat.db "$snapshot/chat.db" &&
+  chmod u+rw "$snapshot/chat.db" &&
+  sqlite3 "$snapshot/chat.db" 'PRAGMA journal_mode=DELETE; PRAGMA quick_check;'
+```
+
+After confirming `delete` and `ok`, check the converted copy.
+
+```bash
+imsg database-check --db "$snapshot/chat.db" --json
 ```
 
 For repeatable tests, keep copied databases in a private, ignored directory and

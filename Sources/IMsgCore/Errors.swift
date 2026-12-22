@@ -12,15 +12,30 @@ public enum IMsgError: LocalizedError, CustomStringConvertible, Sendable {
   case unsupportedReaction(String)
   case chatNotFound(chatID: Int64)
 
+  package static func copiedDatabaseAdvice(path: String) -> String? {
+    #if os(macOS)
+      if URL(fileURLWithPath: path).standardizedFileURL.path == MessageStore.defaultPath {
+        return nil
+      }
+    #endif
+    return """
+      Check the --db path and file permissions. If this is a standalone WAL-mode backup, \
+      prepare a portable snapshot using https://imsg.sh/linux.html#copy-a-database-from-macos
+      """
+  }
+
   public var errorDescription: String? {
     switch self {
     case .permissionDenied(let path, let underlying):
+      if let advice = Self.copiedDatabaseAdvice(path: path) {
+        return "\(underlying)\n\nCannot open Messages database at \(path) read-only.\n\(advice)"
+      }
       return """
         \(underlying)
 
         ⚠️  Permission Error: Cannot access Messages database
 
-        The Messages database at \(path) requires Full Disk Access permission.
+        Check that the Messages database exists at \(path) and the parent process has Full Disk Access.
 
         To fix:
         1. Open System Settings → Privacy & Security → Full Disk Access
@@ -30,7 +45,7 @@ public enum IMsgError: LocalizedError, CustomStringConvertible, Sendable {
         5. Restart the terminal or parent app, then try again
 
         Note: This is required because macOS protects the Messages database.
-        For more details, see: https://github.com/steipete/imsg#permissions-troubleshooting
+        For more details, see https://imsg.sh/permissions.html
         """
     case .invalidISODate(let value):
       return "Invalid ISO8601 date: \(value)"

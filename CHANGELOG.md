@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Point copied database open failures to path and SQLite snapshot checks, and document how to make a portable backup with committed WAL changes.
+
+- Keep long field names and notes visible in reference tables on narrow screens.
+
 - Refresh phone number metadata to 9.0.46 with PhoneNumberKit 5.1.1.
 
 - CI: wait seven days before Dependabot proposes routine GitHub Actions updates.

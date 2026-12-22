@@ -34,6 +34,19 @@ function pageToc(page) {
   return page.match(/<nav class="toc"[\s\S]*?<\/nav>/)?.[0];
 }
 
+test("keeps wide reference tables inside the article on narrow screens", (t) => {
+  const page = buildPage(t, [
+    "# CLI",
+    "",
+    "| Field | Type | Description |",
+    "| --- | --- | --- |",
+    "| `last_addressed_handle` | string | The last address used for this chat. |",
+  ].join("\n"));
+
+  assert.match(page, /<table>.*<code>last_addressed_handle<\/code>.*<\/table>/);
+  assert.match(page, /\.doc table\s*\{[^}]*overflow-wrap:\s*anywhere/);
+});
+
 test("escapes malicious heading text once in the TOC", (t) => {
   const page = buildPage(
     t,

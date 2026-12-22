@@ -474,10 +474,12 @@ func errorDescriptionsIncludeDetails() {
   let scriptError = IMsgError.appleScriptFailure("nope")
   #expect(scriptError.errorDescription?.contains("AppleScript failed: nope") == true)
   let underlying = NSError(domain: "Test", code: 1)
-  let permission = IMsgError.permissionDenied(path: "/tmp/chat.db", underlying: underlying)
+  let permission = IMsgError.permissionDenied(
+    path: MessageStore.defaultPath, underlying: underlying)
   let permissionDescription = permission.errorDescription ?? ""
   #expect(permissionDescription.contains("Permission Error") == true)
-  #expect(permissionDescription.contains("/tmp/chat.db") == true)
+  #expect(permissionDescription.contains(MessageStore.defaultPath))
+  #expect(permissionDescription.contains("https://imsg.sh/permissions.html"))
   #expect(permissionDescription.contains("parent launcher") == true)
   #expect(permissionDescription.contains("built-in Terminal.app") == true)
   #expect(permissionDescription.contains("stale entries") == true)

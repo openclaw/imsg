@@ -163,7 +163,7 @@ body:not(.home) .doc>h1:first-child{display:none}
 .doc pre .copy.copied{background:var(--tint);border-color:var(--tint);opacity:1}
 .doc blockquote{margin:1.4em 0;padding:14px 18px;border-left:3px solid var(--tint);background:var(--tint-soft);border-radius:0 12px 12px 0;color:var(--text)}
 .doc blockquote p:last-child{margin-bottom:0}
-.doc table{width:100%;border-collapse:collapse;margin:1.3em 0;font-size:.93em}
+.doc table{width:100%;border-collapse:collapse;margin:1.3em 0;font-size:.93em;overflow-wrap:anywhere}
 .doc th,.doc td{border-bottom:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top;letter-spacing:-0.003em}
 .doc th{font-weight:600;color:var(--ink);background:var(--line-soft);border-bottom:1px solid var(--line)}
 .doc hr{border:0;border-top:1px solid var(--line);margin:2.4em 0}
@@ -207,6 +207,10 @@ body:not(.home) .doc>h1:first-child{display:none}
 }
 @media(max-width:520px){
   main{padding:60px 14px 48px}
+  .doc th,.doc td{padding:8px 5px}
+  .doc th:first-child{width:36%}
+  .doc th:nth-child(2):not(:last-child){width:22%}
+  .doc td code{padding-inline:.15em}
   .doc pre{margin-left:-14px;margin-right:-14px;border-radius:0;border-left:0;border-right:0}
   .home-install{flex-wrap:wrap}
 }
