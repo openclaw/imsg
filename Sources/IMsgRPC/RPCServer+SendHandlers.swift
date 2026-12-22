@@ -52,10 +52,6 @@ extension RPCServer {
       }
       attemptID = nil
     }
-    // Optional attributed-text formatting (bold/italic/…, macOS 15+). Only the
-    // IMCore bridge transport can render it; AppleScript sends stay plain.
-    // Accept `text_formatting`/`textFormatting` (matching `send-rich`) plus the
-    // bare `formatting` key that the OpenClaw gateway emits on its `send` calls.
     let textFormatting = try params.objectArray(
       "text_formatting", aliases: ["textFormatting", "formatting"])
     let serviceRaw = try params.string("service") ?? "auto"

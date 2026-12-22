@@ -33,7 +33,6 @@ func rpcSendRichSendsMentionsThroughCapableBridge() async throws {
     }
   )
 
-  // 👋 is two UTF-16 units, so "Ann" starts at 3 and "Ben" at 11.
   await server.handleLineForTesting(
     #"{"jsonrpc":"2.0","id":"rich","method":"send.rich","params":{"chat_id":1,"text":"👋 Ann and Ben","#
       + #""text_formatting":[{"start":3,"length":3,"styles":["bold"]}],"#
