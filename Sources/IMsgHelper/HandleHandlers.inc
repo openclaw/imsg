@@ -27,8 +27,6 @@ static NSDictionary *handleCheckIMessageAvailability(NSInteger requestId, NSDict
 
     __block NSInteger status = 0;
     @try {
-        // The current-status selectors only read IDS's cache, which is empty for an address this
-        // listener never queried, so every first contact came back unknown. Ask IDS instead.
         SEL refreshSel = @selector(forceRefreshIDStatusForDestinations:service:listenerID:queue:completionBlock:);
         SEL privateSel = @selector(_currentIDStatusForDestination:service:listenerID:);
         if ([ctrl respondsToSelector:refreshSel]) {
@@ -41,7 +39,6 @@ static NSDictionary *handleCheckIMessageAvailability(NSInteger requestId, NSDict
             ((void (*)(id, SEL, id, id, id, id, id))objc_msgSend)(
                 ctrl, refreshSel, @[destination], @"com.apple.madrid", @"imsg-bridge",
                 dispatch_queue_create("imsg.ids-query", DISPATCH_QUEUE_SERIAL), completion);
-            // Requests arrive on Messages' main run loop; keep it running until IDS answers.
             NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:idsQueryTimeout];
             while (dispatch_semaphore_wait(answered, DISPATCH_TIME_NOW)) {
                 if ([deadline timeIntervalSinceNow] <= 0) {

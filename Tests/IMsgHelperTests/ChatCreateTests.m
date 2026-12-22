@@ -1,6 +1,3 @@
-// Exercise the actual bridge handlers with in-process IMCore/IDS stand-ins.
-// Frameworks linked by AppKit can load IDS too. Give the stand-ins unique
-// runtime names so tests cannot call the real IDS controller or collide with it.
 #import <Foundation/Foundation.h>
 static Class testClassFromString(NSString *name) {
     if ([@[@"IMAccountController", @"IMHandleRegistrar", @"IMChatRegistry", @"IDSIDQueryController"]
@@ -15,6 +12,14 @@ static Class testClassFromString(NSString *name) {
 #define IDSIDQueryController TestIDSIDQueryController
 #define NSClassFromString testClassFromString
 #import "../../Sources/IMsgHelper/IMsgInjected.m"
+
+static BOOL usesChatCreationTestClasses(void) {
+    return NSClassFromString(@"IMAccountController") == TestIMAccountController.class &&
+           NSClassFromString(@"IMHandleRegistrar") == TestIMHandleRegistrar.class &&
+           NSClassFromString(@"IMChatRegistry") == TestIMChatRegistry.class &&
+           NSClassFromString(@"IDSIDQueryController") == TestIDSIDQueryController.class;
+}
+
 #undef NSClassFromString
 
 @interface TestHandle : NSObject
@@ -109,8 +114,6 @@ static TestHandle *testHandle(NSString *address, NSString *service) {
     }
     return [super respondsToSelector:selector];
 }
-// Like IDS on a real Mac, the cache holds nothing for an address this listener never queried;
-// only a refresh asks IDS.
 - (NSInteger)_currentIDStatusForDestination:(NSString *)destination
                                     service:(NSString *)service
                                  listenerID:(NSString *)listenerID {
@@ -171,6 +174,9 @@ static void checkFailure(NSDictionary *result, NSString *message) {
 
 int main(void) {
     @autoreleasepool {
+        check(usesChatCreationTestClasses(), @"Chat creation must resolve its four test classes");
+        if (failures) return 1;
+
         resetFixture();
         NSArray *addresses = @[@"+15550100101", @"+15550100102"];
         NSDictionary *result = createChat(addresses);
