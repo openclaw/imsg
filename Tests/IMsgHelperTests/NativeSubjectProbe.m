@@ -1,4 +1,3 @@
-// Constructs synthetic messages using IMCore. Never resolves a chat or sends.
 #import "../../Sources/IMsgHelper/IMsgInjected.m"
 
 static NSString *subjectProbeString(id value) {
@@ -27,7 +26,6 @@ int main(void) {
                     hasSubject ? buildPlainAttributed(subjectText, 0) : nil,
                     nil, thread, nil, nil, 0, NSMakeRange(0, 0), nil, @[], NO, NO, nil);
                 id item = [message performSelector:@selector(_imMessageItem)];
-                // IMMessage.subject is a handle; messageSubject is the subject line.
                 NSString *messageSubject = subjectProbeString([message valueForKey:@"messageSubject"]);
                 NSString *itemSubject = subjectProbeString([item valueForKey:@"subject"]);
                 NSString *actualBody = subjectProbeString([message valueForKey:@"text"]);
