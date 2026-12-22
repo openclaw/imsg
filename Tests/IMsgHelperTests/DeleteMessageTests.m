@@ -35,8 +35,6 @@ static NSUInteger failures;
 @implementation DeleteTapbackItem
 @end
 
-// What history loading returns: a standalone message whose chat items are new
-// objects, never the chat's own transcript items.
 @interface DeleteMessage : NSObject
 @property NSString *guid;
 @property id item;
@@ -52,10 +50,6 @@ static NSUInteger failures;
 }
 @end
 
-// What IMChat did on macOS 15 and 26: deleteChatItems: only removes items in the
-// loaded transcript. A rebuilt item for a text message still deletes it, one for
-// a photo with a caption deletes nothing, unsent placeholders never delete, and
-// anything else is silently ignored.
 @interface DeleteChat : NSObject
 @property NSMutableArray *chatItems;
 @property NSMutableDictionary<NSString *, NSArray *> *older;
@@ -85,7 +79,6 @@ static NSUInteger failures;
 }
 @end
 
-// An IMChat without the transcript loading selector.
 @interface DeleteChatWithoutLoading : DeleteChat
 @end
 @implementation DeleteChatWithoutLoading
