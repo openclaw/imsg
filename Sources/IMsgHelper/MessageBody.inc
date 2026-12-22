@@ -110,12 +110,6 @@ static NSAttributedString *buildPollBreadcrumbAttributed(void) {
     return buildBalloonBreadcrumbAttributed(@"Sent a poll");
 }
 
-/// Text effects that animate a range of words, keyed by the names in the
-/// Messages effect picker plus three that Messages can play but the picker does
-/// not offer (stretch, squish, somersault). Values are the IMTextEffectType
-/// numbers that `IMTextEffectTypeFromName` returns on macOS 15 and later, stored
-/// under `__kIMTextEffectAttributeName`. The picker's Shake, Nod and Ripple are
-/// shakeHorizontal, shakeVertical and bounce inside IMCore.
 static NSDictionary<NSString *, NSNumber *> *textEffectTypes(void) {
     static NSDictionary<NSString *, NSNumber *> *types;
     static dispatch_once_t once;

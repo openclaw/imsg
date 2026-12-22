@@ -40,8 +40,16 @@ int main(void) {
         check(effectAt(body, 15) == nil, @"text outside every range carries no effect");
         check([body.string isEqualToString:text], @"the message text is unchanged");
 
-        // The table must agree with Messages' own name lookup wherever this
-        // macOS still ships it, so a renumbering in a future release fails here.
+        NSArray<NSString *> *documentedEffects = @[
+            @"big", @"small", @"shake", @"nod", @"explode", @"ripple", @"bloom", @"jitter",
+            @"stretch", @"squish", @"somersault"
+        ];
+        for (NSString *name in documentedEffects) {
+            NSArray *ranges = @[@{@"start": @0, @"length": @1, @"styles": @[name]}];
+            NSAttributedString *styled = buildFormattedAttributed(@"x", ranges, 0);
+            check(effectAt(styled, 0) != nil, [NSString stringWithFormat:@"documented effect %@ applies to text", name]);
+        }
+
         void *utilities = dlopen(
             "/System/Library/PrivateFrameworks/IMSharedUtilities.framework/IMSharedUtilities",
             RTLD_NOW);
