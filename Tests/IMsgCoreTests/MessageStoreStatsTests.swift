@@ -222,6 +222,11 @@ func messageStatsCoalescesConsecutivePreviewsLikeHistory() throws {
 
   let store = try MessageStore(connection: db, path: ":memory:")
   #expect(try store.messageStats(timeZoneIdentifier: "UTC").totalMessages == 1)
+
+  try db.run("UPDATE message SET text = ? WHERE ROWID = 2", "https://unrelated.test")
+  let history = try store.messages(chatID: 1, limit: 10)
+  #expect(history.map(\.rowID) == [3, 2, 1])
+  #expect(try store.messageStats(timeZoneIdentifier: "UTC").totalMessages == history.count)
 }
 
 @Test

@@ -113,8 +113,6 @@ extension MessageStore {
         previews.append(previous)
         continue
       }
-      // One text send can produce a contiguous row per URL. Validate the entire
-      // run so an unrelated message still remains a hard coalescing boundary.
       return previews.allSatisfy {
         canCoalesceURLPreview(textMessage: previous, previewMessage: $0)
       } ? previous : nil

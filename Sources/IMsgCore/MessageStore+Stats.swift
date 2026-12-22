@@ -313,8 +313,6 @@ extension MessageStore {
       }
       let previewKey = StatsMessageKey(chatID: chatID, rowID: preview.rowID)
       result.insert(previewKey)
-      // History skips a preview after coalescing it. Carry the original text row
-      // forward so a run of previews is evaluated against the same logical message.
       coalescedBaseByPreview[previewKey] = candidate
     }
     return result
