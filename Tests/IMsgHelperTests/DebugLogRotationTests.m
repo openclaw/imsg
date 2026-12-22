@@ -10,7 +10,6 @@ int main(void) {
         kDebugLogFile = [home stringByAppendingPathComponent:@".imsg-bridge.log"];
         kDebugLogRotated = [home stringByAppendingPathComponent:@".imsg-bridge.log.1"];
 
-        // An oversized log moves aside before the next line is written.
         FILE *fp = fopen(kDebugLogFile.UTF8String, "w");
         fclose(fp);
         truncate(kDebugLogFile.UTF8String, (off_t)kDebugLogRotateBytes);

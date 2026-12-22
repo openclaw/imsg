@@ -1,5 +1,3 @@
-// Drive the typing observer with the notification IMCore posts and check what
-// lands in the event log.
 #import <Foundation/Foundation.h>
 #import "../../Sources/IMsgHelper/IMsgInjected.m"
 
@@ -60,7 +58,6 @@ static TypingTestChat *chatWithGuid(id guid) {
     return chat;
 }
 
-/// Each line as "event chatGuid", in order.
 static NSArray<NSString *> *loggedEvents(void) {
     NSString *log = [NSString stringWithContentsOfFile:kEventsFile
                                               encoding:NSUTF8StringEncoding
@@ -80,10 +77,20 @@ int main(void) {
         NSString *home = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
         [NSFileManager.defaultManager createDirectoryAtPath:home withIntermediateDirectories:YES
                                                 attributes:nil error:nil];
-        // initFilePaths leaves the paths alone once kCommandFile is set.
         kCommandFile = [home stringByAppendingPathComponent:@".imsg-command.json"];
         kEventsFile = [home stringByAppendingPathComponent:@".imsg-events.jsonl"];
         kEventsRotated = [home stringByAppendingPathComponent:@".imsg-events.jsonl.1"];
+
+        NSString *commandFile = kCommandFile;
+        NSString *eventsFile = kEventsFile;
+        NSString *rotatedFile = kEventsRotated;
+        initFilePaths();
+        if (![commandFile isEqualToString:kCommandFile] || ![eventsFile isEqualToString:kEventsFile] ||
+            ![rotatedFile isEqualToString:kEventsRotated]) {
+            check(NO, @"Initialization replaced the temporary fixture paths");
+            [NSFileManager.defaultManager removeItemAtPath:home error:nil];
+            return 1;
+        }
 
         registerEventObservers();
 
