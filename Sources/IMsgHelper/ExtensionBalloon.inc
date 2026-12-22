@@ -1,19 +1,6 @@
-// Balloons for third-party iMessage app extensions (`send-balloon`).
-//
-// The payload has the keys Messages stores when an extension sends with
-// `MSConversation sendMessage:`. With `replaceMessageGuid` the message is an
-// MSSession update: associated type 2 pointing at the original balloon, with
-// the same sessionIdentifier, so Messages collapses it into that bubble.
-//
-// `ExtensionBalloonRequest.validate()` in Swift checks the input first. The
-// helper repeats only the checks that stop misuse: Apple's balloons are
-// refused, and a replaced balloon must be ours, in this chat, and from the
-// same extension.
-
 static NSString *const kExtensionBalloonPrefix =
     @"com.apple.messages.MSMessageExtensionBalloonPlugin:";
 
-/// `<prefix><team>:<bundle id>`, refusing Apple's team and `com.apple.` bundles.
 static BOOL isThirdPartyExtensionBalloonID(NSString *balloonID) {
     if (![balloonID hasPrefix:kExtensionBalloonPrefix]) return NO;
     NSArray<NSString *> *parts = [[balloonID substringFromIndex:kExtensionBalloonPrefix.length]
@@ -37,7 +24,6 @@ static NSString *extensionBalloonBundleID(id item) {
     return nil;
 }
 
-/// Why `replaceGuid` can't be updated from this chat, or nil when it can.
 static NSString *extensionBalloonReplaceTargetError(IMChat *chat,
                                                      NSString *replaceGuid,
                                                      NSString *balloonID) {
@@ -62,7 +48,6 @@ static NSData *archiveExtensionBalloonEnvelope(NSURL *url,
                                                NSError **outError) {
     NSData *liveLayoutInfo = archivePollLiveLayoutInfo(outError);
     if (!liveLayoutInfo.length) return nil;
-    // Messages stores all six template keys, empty when unused.
     NSDictionary *userInfo = @{
         @"caption": caption ?: summary,
         @"subcaption": subcaption ?: @"",
