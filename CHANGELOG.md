@@ -2,7 +2,19 @@
 
 ## Unreleased
 
+## 0.22.3 - 2026-12-22
+
+**Highlights:** `history` and `watch` showed everyone’s messages when `--participants` was empty (since 0.1.0) or lacked a value (since 0.2.0). Since 0.5.0, `typing --duration ""` started an indicator without a time limit. Both now fail before the command runs.
+
 - Reject missing or blank CLI values before running commands. An empty `--participants` could expose everyone’s messages in history or watch, and an empty typing duration could start an indicator without a time limit. Help takes priority over missing values. Negative numbers and text such as `--text "- milk"` work with a space.
+
+- In scripts, omit optional flags instead of passing empty values. To restrict results, pass at least one participant. To limit typing, pass a duration such as `--duration 5s`. Only `chat-name --name ""` and `name-photo set --last-name ""` still clear their fields (#490).
+
+- Use `--rotation -15` for a negative angle. If the text itself is a flag, use `--text=--help` to send it literally (#491).
+
+- Show the full Homebrew install command on narrow phones (#488). The README banner and sample output first shipped in 0.22.2 (#486).
+
+- Check that changing an attachment’s size invalidates its cached conversion even when the timestamp stays the same. Thanks @vincentkoc (#487).
 
 ## 0.22.2 - 2026-12-22
 
