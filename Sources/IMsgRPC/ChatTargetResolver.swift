@@ -126,7 +126,6 @@ package enum ChatTargetResolver {
         includeAnyForSMS
         ? try store.chatInfo(matchingExactTarget: candidate, preferredServices: services)
         : try store.chatInfo(matchingTarget: candidate, preferredServices: services)
-      // Auto-detected SMS can use a neutral "any" chat with older service metadata.
       if let info, includeAnyForSMS || service == .auto || services.contains(info.service) {
         return info
       }

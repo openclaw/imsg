@@ -130,9 +130,6 @@ package enum SentMessageVerifier {
     {
       return chat.id
     }
-    // Messages keeps one "any;-;<handle>" chat per contact and leaves service_name at the
-    // service first used there, so an iMessage send can land in an SMS-labelled chat.
-    // Receipt matching below still requires the effective send service and outgoing text.
     let recipient = options.recipient.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !recipient.isEmpty else { return nil }
     return try store.chatInfo(matchingExactGUID: "any;-;\(recipient)")?.id
