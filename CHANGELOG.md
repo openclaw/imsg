@@ -2,15 +2,19 @@
 
 ## Unreleased
 
-- Point copied database open failures to path and SQLite snapshot checks, and document how to make a portable backup with committed WAL changes.
+## 0.22.2 - 2026-12-22
 
-- Keep long field names and notes visible in reference tables on narrow screens.
+**Highlights:** Listing 500 synthetic chats with contact names over RPC took 53 ms, down from 12.9 s (median of five warm requests on one Mac). Revoking Contacts access still takes effect on the next request.
+
+- Batch Contacts lookups for chat lists, history and search so polling checks authorization once per warm page while still honoring revocation on the next request. Thanks @Vesely (#475).
+
+- Point copied database open failures to path and SQLite snapshot checks, and document how to make a portable backup with committed WAL changes.
 
 - Refresh phone number metadata to 9.0.46 with PhoneNumberKit 5.1.1.
 
-- CI: wait seven days before Dependabot proposes routine GitHub Actions updates.
+- Keep long field names and notes visible in reference tables on narrow screens.
 
-- Batch Contacts lookups for chat lists, history and search so polling checks authorization once per warm page while still honoring revocation on the next request. Thanks @Vesely (#475).
+- CI: wait seven days before Dependabot proposes routine GitHub Actions updates.
 
 ## 0.22.1 - 2026-12-21
 
