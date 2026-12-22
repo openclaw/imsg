@@ -230,6 +230,7 @@ body:not(.home) .doc>h1:first-child{display:none}
   .doc td code{padding-inline:.15em}
   .doc pre{margin-left:-14px;margin-right:-14px;border-radius:0;border-left:0;border-right:0}
   .home-install{width:100%;gap:9px;font-size:.76rem;padding-left:14px}
+  .home-install code{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
   .demo-term{border-radius:0;margin:0 -14px;font-size:.72rem;padding:14px}
   .home-paths{grid-template-columns:minmax(0,1fr)}
 }
