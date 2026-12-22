@@ -138,7 +138,6 @@ func rpcAdvertisesICloudMethodsFromHelperSelectors() async throws {
       verbose: false,
       output: output,
       invokeBridge: { action, _ in
-        // The CloudKit hooks do not depend on the chat registry.
         action == .status
           ? rpcStatusBridgeSnapshot(selectors: selectors, registryAvailable: false) : [:]
       },
@@ -239,8 +238,6 @@ func injectedHelperGuardsICloudSyncSelectors() throws {
   #expect(source.contains(#"kICloudIsSyncingSelector = @"isSyncing""#))
   #expect(source.contains(#"kICloudLastSyncDateSelector = @"lastSyncDate""#))
 
-  // A missing selector refuses before calling into CloudKit, so the RPC
-  // mutation reports a retry-safe not_started failure.
   let refusal = try #require(startBody.range(of: #"@"not_started""#))
   let start = try #require(startBody.range(of: "NSSelectorFromString(kICloudStartSyncSelector)"))
   #expect(refusal.lowerBound < start.lowerBound)
