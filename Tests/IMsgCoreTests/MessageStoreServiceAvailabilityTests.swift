@@ -50,7 +50,6 @@ func preferredServiceReturnsIMessageForNonErroredIMessageHandle() throws {
 @Test
 func preferredServiceMatchesPhoneFormatVariants() throws {
   let (store, db) = try makeAvailabilityStore()
-  // Stored without country code; query with +1 form.
   try insertHandle(db, rowID: 1, id: "5551234567", service: "iMessage")
   try insertMessage(db, handleID: 1)
 
