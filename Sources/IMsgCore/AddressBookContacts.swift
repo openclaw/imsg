@@ -14,8 +14,6 @@
         .appendingPathComponent("Library/Application Support/AddressBook", isDirectory: true)
     }
 
-    // SSH can have Full Disk Access without a Contacts.framework grant. Read the
-    // existing v22 store in place, including its WAL; never copy or modify it.
     static func load(directory: URL, accountsDatabase: URL? = nil) throws -> [ContactCatalogRecord]
     {
       do {
@@ -38,7 +36,6 @@
         directories.removeAll { childSources.contains($0.lastPathComponent.lowercased()) }
         directories.append(contentsOf: childDirectories)
         let databases = try directories.compactMap { directory -> URL? in
-          // Enumerate instead of fileExists, which hides denied directory access.
           let files = try manager.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: nil)
           let versions = files.compactMap { file -> (Int, URL)? in
@@ -49,7 +46,6 @@
             return (version, file)
           }
           guard let newest = versions.max(by: { $0.0 < $1.0 }) else { return nil }
-          // An OS migration can leave an old database behind; never serve stale names from it.
           guard newest.0 == 22 else { throw ReadError.unavailable }
           return newest.1
         }
@@ -63,8 +59,6 @@
       } catch SQLite.Result.error(_, let code) where code == SQLITE_BUSY || code == SQLITE_LOCKED {
         throw ReadError.busy
       } catch {
-        // Missing permissions, files, or required columns invalidate old names;
-        // a partial catalog must not masquerade as a successful read.
         throw ReadError.unavailable
       }
     }
