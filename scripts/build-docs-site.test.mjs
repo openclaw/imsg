@@ -111,3 +111,9 @@ test("renders deterministic TOC entries with unique heading anchors", (t) => {
     /<h3 id="nested-label-https-example-com-and-code">[^<]*<a class="anchor"[^>]*>#<\/a><strong>Nested <a href="https:\/\/example\.com">label<\/a><\/strong> and <code>code<\/code><\/h3>/,
   );
 });
+
+test("shares a raster preview image, because most apps ignore SVG", (t) => {
+  const page = buildPage(t, "# CLI\n\nCommands.\n");
+  assert.match(page, /property="og:image" content="[^"]*social-card\.png"/);
+  assert.match(page, /name="twitter:image" content="[^"]*social-card\.png"/);
+});

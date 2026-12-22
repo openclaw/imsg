@@ -1,7 +1,7 @@
 ---
 title: Overview
 permalink: /
-description: "imsg is a macOS command-line tool for Messages.app — read your local chat database, stream new iMessage/SMS rows, send text and files through Messages automation, and expose the same surfaces over JSON and JSON-RPC."
+description: "Read your Messages history, follow new messages as they arrive, and send iMessage and SMS from the terminal or a script. Your chat history stays on your Mac."
 ---
 
 ## Try it
@@ -47,7 +47,7 @@ imsg send --to "Jane Appleseed" --file ~/Desktop/voice.m4a
 - **Attachment-aware.** Reports filenames, UTIs, byte counts, and resolved paths. Optional `--convert-attachments` exposes model-friendly CAF→M4A and GIF→PNG variants.
 - **Linux read-only preview.** Linux builds can inspect an existing Messages database copied from macOS. They do not send, mutate, or connect to Messages.app.
 
-## Pick your path
+## Find a guide
 
 - **Trying it.** [Install](install.md) → [Quickstart](quickstart.md). Five minutes from `brew install` to a streaming watch.
 - **Reading on Linux.** [Linux read-only preview](linux.md) covers copying an existing database from macOS and running read-only commands.

@@ -1,6 +1,7 @@
 export function css() {
   return `
 :root{
+  --bubble:#e9e9ee;
   --ink:#1d1d1f;
   --text:#1d1d1f;
   --muted:#6e6e73;
@@ -33,6 +34,7 @@ export function css() {
   --radius-sm:8px;
 }
 :root[data-theme="dark"]{
+  --bubble:#2b2c33;
   --ink:#f5f5f7;
   --text:#e8e8ed;
   --muted:#a1a1a6;
@@ -84,9 +86,9 @@ a:hover{color:var(--tint-hover)}
 .theme-toggle:hover{border-color:var(--ink);color:var(--ink)}
 .theme-toggle:active{transform:scale(.92)}
 .theme-toggle svg{width:16px;height:16px;display:block}
-.theme-icon-sun{display:none}
-:root[data-theme="dark"] .theme-icon-sun{display:block}
-:root[data-theme="dark"] .theme-icon-moon{display:none}
+.theme-toggle .theme-icon-sun{display:none}
+:root[data-theme="dark"] .theme-toggle .theme-icon-sun{display:block}
+:root[data-theme="dark"] .theme-toggle .theme-icon-moon{display:none}
 .search{display:block;margin:0 0 22px}
 .search span{display:block;color:var(--muted);font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-bottom:7px}
 .search input{width:100%;border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:9px 14px;font:inherit;font-size:.92rem;color:var(--text);outline:none;transition:border-color .15s ease,box-shadow .15s ease,background-color .18s ease}
@@ -120,8 +122,23 @@ main{min-width:0;padding:32px clamp(20px,4.5vw,64px) 96px;max-width:1200px;margi
 .home-install .copy{flex:0 0 auto;background:rgba(255,255,255,.10);color:var(--code-fg);border:1px solid rgba(255,255,255,.18);border-radius:980px;padding:5px 13px;font:500 .72rem/1 -apple-system,"SF Pro Text",sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease;letter-spacing:.01em}
 .home-install .copy:hover{background:rgba(255,255,255,.18)}
 .home-install .copy.copied{background:var(--tint);border-color:var(--tint)}
-.home-services{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 22px}
-.home-services span{display:inline-block;padding:4px 12px;border:1px solid var(--line);border-radius:980px;font-size:.78rem;color:var(--muted);background:var(--paper);font-weight:500;letter-spacing:0}
+.home-more{font-size:.92rem;padding:0 6px}
+.demo{display:grid;grid-template-columns:252px 6px minmax(0,1fr);gap:20px;margin:28px 0 0}
+.demo-chat{display:flex;flex-direction:column;gap:9px;justify-content:center}
+.demo-chat p{align-self:flex-start;text-wrap:balance;margin:0;padding:8px 15px;border-radius:19px;background:var(--bubble);font-size:.92rem;line-height:1.35;color:var(--ink)}
+.demo-chat p.me{align-self:flex-end;background:#0a7cff;color:#fff}
+.demo-pipe{border-radius:3px;background:linear-gradient(180deg,#34c759,#0a84ff 55%,#5e5ce6)}
+.demo-term{display:flex;align-items:center;min-width:0;overflow-x:auto;padding:18px 22px;border-radius:14px;border:1px solid #2c2c2e;background:var(--code-bg);color:#f2f2f7;font:400 .8rem/2 ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;letter-spacing:0;scrollbar-width:thin}
+.demo-term pre{margin:0;font:inherit;width:max-content}
+.demo-term b{color:#4aa3ff;font-weight:600}
+.demo-term i{font-style:normal;color:#8e8e93}
+.demo-term .in{color:#63d983}
+.demo-term .out{color:#4aa3ff}
+.home-paths{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0 0}
+.home-paths a{display:block;padding:15px 17px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--muted);font-size:.88rem;line-height:1.45;transition:border-color .15s ease}
+.home-paths a:hover{border-color:var(--tint)}
+.home-paths strong{display:block;margin-bottom:3px;color:var(--ink);font-size:.95rem;font-weight:600}
+@media(max-width:1180px){.demo{grid-template-columns:minmax(0,1fr)}.demo-chat{max-width:330px}.demo-pipe{height:6px;background:linear-gradient(90deg,#34c759,#0a84ff 55%,#5e5ce6)}.home-paths{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .muted{color:var(--muted);font-size:.92rem}
 .muted a{color:var(--tint)}
 .doc-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:48px;margin-top:24px}
@@ -191,8 +208,8 @@ body:not(.home) .doc>h1:first-child{display:none}
 .nav-toggle[aria-expanded="true"] span:nth-child(3){transform:translateY(-8px) rotate(-45deg)}
 @media(max-width:900px){
   .shell{display:block}
-  .sidebar{position:fixed;inset:0 30% 0 0;max-width:320px;height:100vh;z-index:15;transform:translateX(-100%);transition:transform .25s ease,background-color .25s ease,border-color .25s ease;box-shadow:0 18px 40px rgba(0,0,0,.18);background:var(--paper);pointer-events:none}
-  .sidebar.open{transform:translateX(0);pointer-events:auto}
+  .sidebar{position:fixed;inset:0 30% 0 0;max-width:320px;height:100vh;z-index:15;transform:translateX(-100%);transition:transform .25s ease,background-color .25s ease,border-color .25s ease;background:var(--paper);pointer-events:none}
+  .sidebar.open{transform:translateX(0);pointer-events:auto;box-shadow:0 18px 40px rgba(0,0,0,.18)}
   .nav-toggle{display:flex}
   main{padding:64px 18px 56px}
   .hero{padding-top:6px}
@@ -212,7 +229,9 @@ body:not(.home) .doc>h1:first-child{display:none}
   .doc th:nth-child(2):not(:last-child){width:22%}
   .doc td code{padding-inline:.15em}
   .doc pre{margin-left:-14px;margin-right:-14px;border-radius:0;border-left:0;border-right:0}
-  .home-install{flex-wrap:wrap}
+  .home-install{width:100%;gap:9px;font-size:.76rem;padding-left:14px}
+  .demo-term{border-radius:0;margin:0 -14px;font-size:.72rem;padding:14px}
+  .home-paths{grid-template-columns:minmax(0,1fr)}
 }
 `;
 }
@@ -291,6 +310,22 @@ export function themeToggleHtml() {
 
 export function brandMarkSvg() {
   return `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path fill="currentColor" d="M12 3.2C6.9 3.2 2.8 6.5 2.8 10.6c0 2.4 1.4 4.5 3.6 5.9-.1 1-.4 2.2-1.1 3 1.7-.2 3.1-1 4-1.8 1 .3 1.8.4 2.7.4 5.1 0 9.2-3.3 9.2-7.5S17.1 3.2 12 3.2z"/></svg>`;
+}
+
+// Real `imsg history` output from a local test database; every name and message is invented.
+export function homeDemoHtml() {
+  return `<div class="demo">
+          <div class="demo-chat" role="img" aria-label="Example group chat about a movie night">
+            <p>Doors open at 7. Popcorn is on me</p>
+            <p>Saving you two seats</p>
+            <p class="me">On my way!</p>
+          </div>
+          <div class="demo-pipe" aria-hidden="true"></div>
+          <div class="demo-term" role="region" aria-label="Example imsg output" tabindex="0"><pre><i>$ </i><b>imsg</b> history --chat-id 1 --no-contacts
+<i>2026-12-19T18:05:00.000Z</i> <span class="out">[sent]</span> : On my way!
+<i>2026-12-19T18:03:00.000Z</i> <span class="in">[recv]</span> <i>grace@example.com:</i> Saving you two seats
+<i>2026-12-19T18:02:00.000Z</i> <span class="in">[recv]</span> <i>ada@example.com:</i> Doors open at 7. Popcorn is on me</pre></div>
+        </div>`;
 }
 
 export function faviconSvg() {
