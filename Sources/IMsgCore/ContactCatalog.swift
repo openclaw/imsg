@@ -12,6 +12,34 @@
     var canAttemptRead: Bool { self == .authorized || self == .addressBook }
   }
 
+  final class ContactAuthorizationCache: @unchecked Sendable {
+    private let lock = NSLock()
+    private let lifetime: TimeInterval
+    private let now: () -> TimeInterval
+    private let read: () -> ContactCatalogAuthorization
+    private var cached: (value: ContactCatalogAuthorization, expiresAt: TimeInterval)?
+
+    init(
+      lifetime: TimeInterval = 1,
+      now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+      read: @escaping () -> ContactCatalogAuthorization
+    ) {
+      self.lifetime = lifetime
+      self.now = now
+      self.read = read
+    }
+
+    func current() -> ContactCatalogAuthorization {
+      lock.lock()
+      defer { lock.unlock() }
+      let time = now()
+      if let cached, time < cached.expiresAt { return cached.value }
+      let value = read()
+      cached = (value, time + lifetime)
+      return value
+    }
+  }
+
   struct ContactCatalogRecord: Sendable {
     let name: String
     var phones: [String]
@@ -259,10 +287,11 @@
     }
 
     static func contactSource(store: CNContactStore) -> ContactCatalogSource {
-      ContactCatalogSource(
-        authorization: {
-          catalogAuthorization(CNContactStore.authorizationStatus(for: .contacts))
-        },
+      let authorization = ContactAuthorizationCache {
+        catalogAuthorization(CNContactStore.authorizationStatus(for: .contacts))
+      }
+      return ContactCatalogSource(
+        authorization: authorization.current,
         load: { try loadRecords(store: store) },
         observeChanges: { changed in
           let center = NotificationCenter.default

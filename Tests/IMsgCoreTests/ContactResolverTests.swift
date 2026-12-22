@@ -430,4 +430,29 @@ func noOpContactResolverCanRepresentUnavailableContacts() {
     }
     #expect(source.loadCount == 1)
   }
+
+  @Test
+  func contactAuthorizationCacheReadsStatusOncePerLifetime() {
+    var clock: TimeInterval = 100
+    var reads = 0
+    var status = ContactCatalogAuthorization.authorized
+    let cache = ContactAuthorizationCache(
+      lifetime: 1, now: { clock },
+      read: {
+        reads += 1
+        return status
+      })
+
+    for _ in 0..<500 { #expect(cache.current() == .authorized) }
+    #expect(reads == 1)
+
+    status = .unavailable
+    clock += 0.5
+    #expect(cache.current() == .authorized)
+    #expect(reads == 1)
+
+    clock += 0.5
+    #expect(cache.current() == .unavailable)
+    #expect(reads == 2)
+  }
 #endif
