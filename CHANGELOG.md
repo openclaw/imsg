@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refresh phone number metadata to 9.0.46 with PhoneNumberKit 5.1.1.
+
 - CI: wait seven days before Dependabot proposes routine GitHub Actions updates.
 
 ## 0.22.1 - 2026-12-21
