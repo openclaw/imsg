@@ -10,14 +10,13 @@ struct CommandProgram {
   }
 
   func resolve(arguments: [String]) throws -> CommandInvocation {
-    let args = arguments.dropFirst().prefix { $0 != "--" }
-    let command = root.subcommands.first { $0.name == args.first }
+    let command = root.subcommands.first { $0.name == arguments.dropFirst().first }
     let signature = (command ?? root).signature.flattened()
-    try checkValueSlots(in: args, signature: signature)
+    let normalized = try normalize(arguments[...], signature: signature)
 
     let invocation: CommandInvocation
     do {
-      invocation = try parser.resolve(arguments: arguments)
+      invocation = try parser.resolve(arguments: normalized)
     } catch CommanderProgramError.parsingError(.missingArgument(let label)) {
       throw ArgumentError.positional(label)
     } catch CommanderProgramError.parsingError(.unknownOption(let option)) {
@@ -35,14 +34,14 @@ struct CommandProgram {
     let args = arguments.drop(while: Self.isVersion)
     let command = root.subcommands.first { $0.name == args.first }
     let signature = (command ?? root).signature.flattened()
-    try checkValueSlots(in: args.prefix { $0 != "--" }, signature: signature)
     let query = CommandSignature(
       arguments: signature.arguments.map {
         .make(label: $0.label, isOptional: true, parsing: $0.parsing)
       },
       options: signature.options, flags: signature.flags)
     let tail = args.dropFirst(command == nil ? 0 : 1)
-    let values = try CommandParser(signature: query).parse(arguments: Array(tail))
+    let normalized = try normalize(tail, signature: signature)
+    let values = try CommandParser(signature: query).parse(arguments: normalized)
     try validate(values, for: command ?? root)
   }
 
@@ -68,30 +67,49 @@ struct CommandProgram {
     }
   }
 
-  private func checkValueSlots(in args: ArraySlice<String>, signature: CommandSignature) throws {
+  private func normalize(_ args: ArraySlice<String>, signature: CommandSignature) throws -> [String]
+  {
     let globals = root.signature.valueOptionNames
-    let names = signature.valueOptionNames
-    let lists = Set(
-      signature.options.filter { $0.parsing == .upToNextOption }.flatMap {
-        $0.names.map(\.spelling)
-      })
-    var currentList: String?
-    for index in args.indices where args[index].hasPrefix("-") {
-      if args[index] == "-" || Double(args[index]) != nil {
-        if let currentList { throw ArgumentError.option(currentList) }
-        throw ArgumentError.positional(signature.arguments.first?.label ?? "argument")
+    let reserved = root.signature.optionSpellings.union(signature.optionSpellings)
+    var remaining = args
+    var result: [String] = []
+    while let token = remaining.popFirst() {
+      if token == "--" { return result + [token] + remaining }
+      guard token.hasPrefix("-") else {
+        result.append(token)
+        continue
       }
-      let parts = args[index].split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-      let name = String(parts[0])
-      currentList = lists.contains(name) ? name : nil
-      guard names.contains(name) else { continue }
-      let attached = parts.count == 2
-      let value = attached ? String(parts[1]) : args[(index + 1)...].first
-      guard let value, attached || !value.hasPrefix("-") else { throw ArgumentError.option(name) }
+      let name = String(token.prefix { $0 != "=" })
+      guard
+        let option = signature.options.first(where: { $0.names.contains { $0.spelling == name } })
+      else {
+        result.append(token)
+        continue
+      }
+      let attached = token != name
+      let value = attached ? String(token.dropFirst(name.count + 1)) : remaining.first
+      guard let value, attached || !isBoundary(value, reserved: reserved) else {
+        throw ArgumentError.option(name)
+      }
       if globals.contains(name) && value.allSatisfy(\.isWhitespace) {
         throw ArgumentError.option(name)
       }
+      if !attached && value.hasPrefix("-") {
+        let longName = option.names.map(\.spelling).first { $0.hasPrefix("--") } ?? name
+        result.append("\(longName)=\(value)")
+        remaining.removeFirst()
+      } else {
+        result.append(token)
+      }
     }
+    return result
+  }
+
+  private func isBoundary(_ value: String, reserved: Set<String>) -> Bool {
+    guard value.hasPrefix("-") else { return false }
+    let name = String(value.prefix { $0 != "=" })
+    return value == "--" || name == "-h" || name == "--help" || reserved.contains(name)
+      || value.wholeMatch(of: /--[A-Za-z][A-Za-z0-9-]*(=.*)?/) != nil
   }
 
   private func allowsEmpty(_ command: String, action: String?, option: String) -> Bool {
@@ -103,6 +121,10 @@ struct CommandProgram {
 }
 
 extension CommandSignature {
+  fileprivate var optionSpellings: Set<String> {
+    valueOptionNames.union(flags.flatMap { $0.names.map(\.spelling) })
+  }
+
   var valueOptionNames: Set<String> {
     Set(options.flatMap { $0.names.map(\.spelling) })
   }
@@ -115,13 +137,13 @@ private enum ArgumentError: Error, CustomStringConvertible {
 
   var description: String {
     let dashHint =
-      "Use --option=value for values starting with '-' or put positional values after --."
+      "Use --option=value for literal flag names, or put positional values after --."
     switch self {
     case .option(let name):
       let hint = name == "--participants" ? " Omit it to include all participants." : ""
       return "Invalid value for option: \(name) needs a nonblank value.\(hint) \(dashHint)"
     case .positional(let label):
-      return "\(label) needs a nonblank value. Put positional values starting with '-' after --."
+      return "\(label) needs a nonblank value. Use -- before a literal flag name."
     case .unknownOption(let name):
       return "Unknown option \(name). \(dashHint)"
     }

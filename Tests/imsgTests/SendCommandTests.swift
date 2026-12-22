@@ -83,13 +83,14 @@ func sendCommandRejectsAmbiguousContactName() async {
   }
 }
 
-@Test
-func sendCommandRunsWithStubSender() async throws {
-  let values = ParsedValues(
-    positional: [],
-    options: ["to": ["+15551234567"], "text": ["hi"]],
-    flags: []
-  )
+@Test(arguments: [
+  "hi", "- milk", "- milk\n- eggs", "-foo bar", "-5d", "-33.8", "-r", "--first item",
+  "--heading=Milk\n- eggs",
+])
+func sendCommandRunsWithStubSender(text: String) async throws {
+  let values = try CommandRouter().program.resolve(
+    arguments: ["imsg", "send", "--to", "+15551234567", "--text", text]
+  ).parsedValues
   let runtime = RuntimeOptions(parsedValues: values)
   var captured: MessageSendOptions?
   _ = try await StdoutCapture.capture {
@@ -105,7 +106,7 @@ func sendCommandRunsWithStubSender() async throws {
     )
   }
   #expect(captured?.recipient == "+15551234567")
-  #expect(captured?.text == "hi")
+  #expect(captured?.text == text)
 }
 
 @Test

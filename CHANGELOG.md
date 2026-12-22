@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Reject missing or blank CLI values before running commands. An empty `--participants` could expose everyone’s messages in history or watch, and an empty typing duration could start an indicator without a time limit. Help now takes priority even where a value is missing.
+- Reject missing or blank CLI values before running commands. An empty `--participants` could expose everyone’s messages in history or watch, and an empty typing duration could start an indicator without a time limit. Help takes priority over missing values. Negative numbers and text such as `--text "- milk"` work with a space.
 
 ## 0.22.2 - 2026-12-22
 

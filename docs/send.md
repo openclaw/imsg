@@ -22,6 +22,8 @@ imsg send --to "Jane Appleseed" --text "hi"
 
 For unambiguous routing, prefer phone numbers in E.164 form.
 
+Pass a list as one quoted argument, including its leading dashes and line breaks. For example, `--text "- milk"` preserves the dash. To send a literal flag such as `--help` or `-j`, use `--text=--help` or `--text=-j`. A separate `--help` or `-h` shows help without sending.
+
 When `chat.db` is readable and the recipient already has a direct chat, `imsg`
 targets a compatible chat's GUID instead of constructing a new buddy send. Explicit `sms` and `imessage` selection never reuse a chat on the opposite service. New
 recipients still use the existing buddy-send behavior.
