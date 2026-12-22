@@ -1,4 +1,3 @@
-// Constructs synthetic IMCore objects only; never resolves a chat or sends.
 #import "../../Sources/IMsgHelper/IMsgInjected.m"
 
 int main(void) {
