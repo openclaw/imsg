@@ -62,6 +62,7 @@ struct RPCMessageOptions: Sendable {
     for messages: [Message], store: MessageStore, contacts: any ContactResolving
   ) throws -> [[String: Any]] {
     let reactions = try store.reactions(for: messages)
+    let names = messageContactNames(for: messages, reactions: reactions, contacts: contacts)
     return try messages.map { message in
       try buildMessagePayload(
         store: store,
@@ -71,10 +72,24 @@ struct RPCMessageOptions: Sendable {
         includeEditHistory: includeEditHistory,
         prefetchedReactions: reactions[message.rowID] ?? [],
         attachmentOptions: attachmentOptions,
-        contactResolver: contacts
+        contactName: { names[$0] }
       )
     }
   }
+}
+
+package func messageContactNames(
+  for messages: [Message], reactions: [Int64: [Reaction]] = [:], contacts: any ContactResolving
+) -> [String: String] {
+  var handles = Set<String>()
+  for message in messages {
+    if !message.isFromMe { handles.insert(message.sender) }
+    guard message.unsentAt == nil else { continue }
+    for reaction in reactions[message.rowID] ?? [] where !reaction.isFromMe {
+      handles.insert(reaction.sender)
+    }
+  }
+  return handles.isEmpty ? [:] : contacts.displayNames(for: Array(handles))
 }
 
 package func buildMessagePayload(
@@ -86,7 +101,7 @@ package func buildMessagePayload(
   prefetchedAttachments: [AttachmentMeta]? = nil,
   prefetchedReactions: [Reaction]? = nil,
   attachmentOptions: AttachmentQueryOptions = .default,
-  contactResolver: any ContactResolving = NoOpContactResolver()
+  contactName: (String) -> String? = { _ in nil }
 ) throws -> [String: Any] {
   let chatInfo = try store.chatInfo(chatID: message.chatID)
   let participants = try store.participants(chatID: message.chatID)
@@ -103,10 +118,10 @@ package func buildMessagePayload(
   } else {
     reactions = []
   }
-  let senderName = message.isFromMe ? nil : contactResolver.displayName(for: message.sender)
+  let senderName = message.isFromMe ? nil : contactName(message.sender)
   var reactionSenderNames: [Int64: String] = [:]
   for reaction in reactions where !reaction.isFromMe {
-    if let name = contactResolver.displayName(for: reaction.sender) {
+    if let name = contactName(reaction.sender) {
       reactionSenderNames[reaction.rowID] = name
     }
   }

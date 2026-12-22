@@ -47,38 +47,14 @@ enum ChatsCommand {
     let contacts: any ContactResolving =
       values.flag("noContacts") ? NoOpContactResolver() : await contactResolverFactory()
 
-    if runtime.jsonOutput {
-      for chat in chats {
-        let chatInfo = try store.chatInfo(chatID: chat.id)
-        let participants = try store.participants(chatID: chat.id)
-        let contactName = contactNameForChat(
-          chat: chat,
-          chatInfo: chatInfo,
-          participants: participants,
-          contacts: contacts
-        )
-        try StdoutWriter.writeJSONLine(
-          ChatPayload(
-            chat: chat,
-            chatInfo: chatInfo,
-            participants: participants,
-            contactName: contactName
-          ))
+    let payloads = try chatPayloads(
+      for: chats, store: store, contacts: contacts, includeChatInfo: runtime.jsonOutput)
+    for payload in payloads {
+      if runtime.jsonOutput {
+        try StdoutWriter.writeJSONLine(payload)
+      } else {
+        StdoutWriter.writeLine(payload.textLine)
       }
-      return
-    }
-
-    for chat in chats {
-      let last = CLIISO8601.format(chat.lastMessageAt)
-      let participants = try store.participants(chatID: chat.id)
-      let contactName = contactNameForChat(
-        chat: chat,
-        chatInfo: nil,
-        participants: participants,
-        contacts: contacts
-      )
-      let displayName = contactName ?? chat.name
-      StdoutWriter.writeLine("[\(chat.id)] \(displayName) (\(chat.identifier)) last=\(last)")
     }
   }
 

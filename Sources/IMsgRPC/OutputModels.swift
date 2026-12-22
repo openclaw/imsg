@@ -57,6 +57,10 @@ package struct ChatPayload: Codable {
 }
 
 extension ChatPayload {
+  package var textLine: String {
+    "[\(id)] \(contactName ?? name) (\(identifier)) last=\(lastMessageAt)"
+  }
+
   func asDictionary() throws -> [String: Any] {
     let data = try JSONEncoder().encode(self)
     let object = try JSONSerialization.jsonObject(with: data)
@@ -70,22 +74,28 @@ extension ChatPayload {
   }
 }
 
-package func contactNameForChat(
-  chat: Chat,
-  chatInfo: ChatInfo?,
-  participants: [String],
-  contacts: any ContactResolving
-) -> String? {
-  let identifier = chatInfo?.identifier ?? chat.identifier
-  let guid = chatInfo?.guid ?? ""
-  guard !isGroupHandle(identifier: identifier, guid: guid) else { return nil }
-  if let name = contacts.displayName(for: identifier) {
-    return name
+package func chatPayloads(
+  for chats: [Chat], store: MessageStore, contacts: any ContactResolving,
+  includeChatInfo: Bool = true
+) throws -> [ChatPayload] {
+  let rows = try chats.map { chat in
+    let info = includeChatInfo ? try store.chatInfo(chatID: chat.id) : nil
+    let participants = try store.participants(chatID: chat.id)
+    let identifier = info?.identifier ?? chat.identifier
+    var candidates: [String] = []
+    if !isGroupHandle(identifier: identifier, guid: info?.guid ?? "") {
+      candidates.append(identifier)
+      if participants.count == 1 { candidates.append(participants[0]) }
+    }
+    return (chat: chat, info: info, participants: participants, candidates: candidates)
   }
-  if participants.count == 1 {
-    return contacts.displayName(for: participants[0])
+  let handles = Set(rows.flatMap(\.candidates))
+  let names = handles.isEmpty ? [:] : contacts.displayNames(for: Array(handles))
+  return rows.map { row in
+    ChatPayload(
+      chat: row.chat, chatInfo: row.info, participants: row.participants,
+      contactName: row.candidates.lazy.compactMap { names[$0] }.first)
   }
-  return nil
 }
 
 struct MessagePayload: Codable {

@@ -20,26 +20,8 @@ extension RPCServer {
         "unread_only is unavailable because this Messages database has no read-state column")
     }
     let chats = try store.listChats(limit: limit, unreadOnly: unreadOnly)
-    var payloads: [[String: Any]] = []
-    payloads.reserveCapacity(chats.count)
-
-    for chat in chats {
-      let info = try store.chatInfo(chatID: chat.id)
-      let participants = try store.participants(chatID: chat.id)
-      let contactName = contactNameForChat(
-        chat: chat,
-        chatInfo: info,
-        participants: participants,
-        contacts: contactResolver
-      )
-      payloads.append(
-        try ChatPayload(
-          chat: chat,
-          chatInfo: info,
-          participants: participants,
-          contactName: contactName
-        ).asDictionary())
-    }
+    let payloads = try chatPayloads(for: chats, store: store, contacts: contactResolver)
+      .map { try $0.asDictionary() }
 
     respond(id: id, result: ["chats": payloads])
   }

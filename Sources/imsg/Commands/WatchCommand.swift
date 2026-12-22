@@ -111,13 +111,14 @@ enum WatchCommand {
           includeReactions: true,
           includeEditHistory: values.flag("editHistory"),
           attachmentOptions: attachmentOptions,
-          contactResolver: contacts
+          contactName: contacts.displayName(for:)
         )
         try JSONLines.printObject(payload)
         return
       }
       try writeMessageText(
-        message, store: store, contacts: contacts, showEditHistory: values.flag("editHistory"),
+        message, store: store, contactName: contacts.displayName(for:),
+        showEditHistory: values.flag("editHistory"),
         showAttachments: showAttachments, attachmentOptions: attachmentOptions)
     }
 
