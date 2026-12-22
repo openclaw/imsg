@@ -69,7 +69,6 @@ func bridgeOwnershipServesRequestsAcrossProcessTakeover() async throws {
   #expect(claimsBeforeExit.count == 11)
   #expect(claimsBeforeExit.allSatisfy { $0.contains("pid=\(ownerPID) ") })
 
-  // Exiting a standby must not remove the live owner's readiness.
   try await stopHost(standby)
   #expect(contents(".imsg-bridge-ready") == ownerPID)
   try await ping()

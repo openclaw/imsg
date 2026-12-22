@@ -1,6 +1,3 @@
-// Exercise the single-owner guard: exactly one injected helper per container may
-// service the bridge queues, a loser must stand down without touching shared
-// state, and the owner's lock must survive the ready marker being removed.
 #import <Foundation/Foundation.h>
 #import <sys/file.h>
 #import <sys/stat.h>
@@ -17,9 +14,6 @@ static NSString *contentsOf(NSString *path) {
     return [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil];
 }
 
-/// Stand in for a second injected instance: a separate open file description
-/// on the same lock path. flock ownership is per description, so this conflicts
-/// with the helper's descriptor exactly as another process would.
 static int competitorHold(NSString *path, pid_t pretendPID) {
     int fd = open(path.fileSystemRepresentation, O_CREAT | O_RDWR | O_NOFOLLOW, 0600);
     check(fd >= 0, @"Competitor opens the owner lock");
@@ -52,7 +46,6 @@ int main(int argc, const char *argv[]) {
                                attributes:@{NSFilePosixPermissions: @0700} error:nil],
               @"Create isolated container");
 
-        // Bind every container path to the fixture so nothing touches Messages.
         kCommandFile = [home stringByAppendingPathComponent:@".imsg-command.json"];
         kResponseFile = [home stringByAppendingPathComponent:@".imsg-response.json"];
         kLockFile = [home stringByAppendingPathComponent:@".imsg-bridge-ready"];
@@ -64,7 +57,6 @@ int main(int argc, const char *argv[]) {
         kEventsRotated = [home stringByAppendingPathComponent:@".imsg-events.jsonl.1"];
         kDebugLogFile = [home stringByAppendingPathComponent:@".imsg-bridge.log"];
 
-        // 1. First helper becomes the owner and records its pid.
         NSString *failure = nil;
         check(acquireBridgeOwnership(&failure) == BridgeOwnershipAcquired, @"First helper acquires ownership");
         check(failure == nil, @"Successful acquisition reports no failure");
@@ -76,14 +68,11 @@ int main(int argc, const char *argv[]) {
               @"Owner lock is owner-only");
         check(!competitorCanLock(kOwnerLockFile), @"A second instance cannot take the lock while it is held");
 
-        // 2. Release hands the lock over without unlinking it, so the inode stays stable.
         releaseBridgeOwnership();
         check(ownerLockFd == -1, @"Release closes the descriptor");
         check([files fileExistsAtPath:kOwnerLockFile], @"Release leaves the lock file in place");
         check(competitorCanLock(kOwnerLockFile), @"A second instance can take the lock after release");
 
-        // 3. Second helper: another instance owns the bridge. Stand down, and
-        //    leave the survivor's ready marker and lock contents untouched.
         check([@"4242" writeToFile:kLockFile atomically:NO encoding:NSUTF8StringEncoding error:nil],
               @"Seed the survivor's ready marker");
         int competitor = competitorHold(kOwnerLockFile, 4242);
@@ -95,16 +84,12 @@ int main(int argc, const char *argv[]) {
         check([contentsOf(kOwnerLockFile) isEqualToString:@"4242"], @"Standing down leaves the owner's pid");
         check([contentsOf(kLockFile) isEqualToString:@"4242"], @"Standing down leaves the ready marker");
 
-        // 4. A stood-down helper never bootstrapped, so its destructor must not
-        //    remove the owner's ready marker.
         bridgeDidBootstrap = NO;
         injectedCleanup();
         check([contentsOf(kLockFile) isEqualToString:@"4242"], @"Loser cleanup leaves the ready marker");
         check([files fileExistsAtPath:kOwnerLockFile], @"Loser cleanup leaves the owner lock");
         competitorRelease(competitor);
 
-        // 5. The owner's cleanup removes its own ready marker and releases the
-        //    lock, but keeps the lock file so the next owner locks the same inode.
         check(acquireBridgeOwnership(&failure) == BridgeOwnershipAcquired,
               @"Helper re-acquires after the other instance exits");
         bridgeDidBootstrap = YES;
@@ -118,7 +103,6 @@ int main(int argc, const char *argv[]) {
         check(competitorCanLock(kOwnerLockFile), @"The next instance can take the lock after owner cleanup");
         bridgeDidBootstrap = NO;
 
-        // 6. Tampered lock paths are refused rather than trusted.
         check([files removeItemAtPath:kOwnerLockFile error:nil], @"Remove lock for the symlink case");
         NSString *target = [home stringByAppendingPathComponent:@"elsewhere"];
         check([@"" writeToFile:target atomically:NO encoding:NSUTF8StringEncoding error:nil],
@@ -144,8 +128,6 @@ int main(int argc, const char *argv[]) {
               @"Lock works again once the extra link is gone");
         releaseBridgeOwnership();
 
-        // 7. Real claim path: a helper that loses the race stands by without
-        //    touching shared state, then takes over once the owner exits.
         check([@"4242" writeToFile:kLockFile atomically:NO encoding:NSUTF8StringEncoding error:nil],
               @"Seed the owner's ready marker again");
         competitor = competitorHold(kOwnerLockFile, 4242);
@@ -168,9 +150,6 @@ int main(int argc, const char *argv[]) {
               @"Takeover writes its own ready marker");
         check([files fileExistsAtPath:kRpcInDir], @"Takeover provisions the queue directories");
 
-        // 8. A launcher that missed this owner on kill deletes the ready marker
-        //    before spawning a standby. The owner restores it so the launcher
-        //    sees a truthful readiness state instead of timing out.
         check([files removeItemAtPath:kLockFile error:nil], @"Launcher removes the ready marker");
         [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:1.5]];
         check([contentsOf(kLockFile) isEqualToString:[NSString stringWithFormat:@"%d", getpid()]],
