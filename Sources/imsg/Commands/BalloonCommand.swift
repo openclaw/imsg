@@ -97,9 +97,6 @@ enum BalloonCommand {
     }
   }
 
-  /// `--chat` is passed through as a guid or identifier, never read as a
-  /// rowid, so a numeric identifier can't select another chat. Rowids come
-  /// only from `--chat-id`.
   private static func resolveChatGUID(
     values: ParsedValues,
     storeFactory: (String) throws -> MessageStore

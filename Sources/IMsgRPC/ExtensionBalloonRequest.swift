@@ -1,9 +1,6 @@
 import Foundation
 import IMsgCore
 
-/// A balloon for a third-party iMessage app extension, checked by the CLI and
-/// RPC before the bridge call. The helper repeats the safety checks in
-/// `ExtensionBalloon.inc`.
 package struct ExtensionBalloonRequest {
   package static let balloonIDPrefix = "com.apple.messages.MSMessageExtensionBalloonPlugin:"
 
@@ -49,8 +46,6 @@ package struct ExtensionBalloonRequest {
     self.replaceGUID = replaceGUID
   }
 
-  /// `<prefix><team>:<bundle id>`, refusing Apple's team (0000000000) and
-  /// `com.apple.` bundles.
   package static func isThirdPartyBalloonID(_ value: String) -> Bool {
     guard value.hasPrefix(balloonIDPrefix) else { return false }
     let parts = value.dropFirst(balloonIDPrefix.count).split(
@@ -59,8 +54,6 @@ package struct ExtensionBalloonRequest {
     return parts[0] != "0000000000" && !parts[1].lowercased().hasPrefix("com.apple.")
   }
 
-  /// Trims an optional value. A value that was given but is blank is an
-  /// error, so `--replace ""` can't turn an update into a new balloon.
   package static func optional(_ value: String?, name: String) throws -> String? {
     guard let value else { return nil }
     let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -70,8 +63,6 @@ package struct ExtensionBalloonRequest {
 
   package func validate() throws {
     guard Self.isThirdPartyBalloonID(balloonID) else { throw ValidationError.balloonID }
-    // Strict parsing, as in the helper: invalid characters are refused, not
-    // percent-encoded.
     guard let scheme = URL(string: url, encodingInvalidCharacters: false)?.scheme?.lowercased(),
       ["data", "https"].contains(scheme)
     else { throw ValidationError.url }

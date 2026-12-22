@@ -1,9 +1,5 @@
 #import <Foundation/Foundation.h>
 
-// No IMCore in the test process, so a request that passes validation stops at
-// the initializer check. Each refusal below asserts its own error, and the
-// control asserts that a valid request gets past every refusal. The replace
-// target check runs against stand-ins for the history controller and items.
 static Class extensionBalloonClass(NSString *name) {
     NSDictionary *classes = @{
         @"IMChatHistoryController": @"BalloonHistory", @"IMMessagePartChatItem": @"BalloonPart"
@@ -97,7 +93,6 @@ static void testBalloonIDs(void) {
     }
 }
 
-// Keys Messages stores when an extension sends with MSConversation sendMessage:.
 static void testEnvelope(void) {
     NSURL *url = [NSURL URLWithString:@"data:;base64,eyJ2IjoxfQ=="];
     NSUUID *session = [NSUUID UUID];
@@ -118,6 +113,15 @@ static void testEnvelope(void) {
     NSDictionary *plain = unarchive(archiveExtensionBalloonEnvelope(
         url, session, @"Example", @"Approve?", @"Ready", nil, NULL));
     check([plain[@"userInfo"][@"caption"] isEqualToString:@"Ready"], @"explicit caption kept");
+    NSDictionary *expectedUserInfo = @{
+        @"caption": @"Ready",
+        @"subcaption": @"",
+        @"secondary-subcaption": @"",
+        @"tertiary-subcaption": @"",
+        @"image-title": @"",
+        @"image-subtitle": @"",
+    };
+    check([plain[@"userInfo"] isEqual:expectedUserInfo], @"unused template entries are present and empty");
 }
 
 static void expectError(NSDictionary *params, NSString *error, NSString *name) {
