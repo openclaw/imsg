@@ -17,8 +17,6 @@ public struct DirectParticipantTarget: Sendable, Equatable {
     else { return nil }
     self.chatGUID = chat.guid
     self.recipient = chat.identifier
-    // Old chats can have no account_id; the send script then uses the chat's
-    // service account, and only when exactly one exists.
     self.accountID = chat.accountID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     self.service = service
   }
