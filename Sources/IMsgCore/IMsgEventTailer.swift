@@ -273,8 +273,6 @@ public final class IMsgEventTailer: @unchecked Sendable {
       do {
         guard !stopped, let current = fileRegistration else { return }
         guard let pathIdentity = try currentPathIdentity() else {
-          // A rename and replacement are two syscalls. The directory source owns
-          // the gap and calls back as soon as the new path is created.
           return
         }
         guard pathIdentity != current.identity else { return }

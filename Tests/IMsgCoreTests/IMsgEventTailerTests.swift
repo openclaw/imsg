@@ -79,6 +79,32 @@ struct IMsgEventTailerTests {
     }
   }
 
+  @Test(.timeLimit(.minutes(1)))
+  func rotationDrainsRenamedLogBeforeFollowingItsReplacement() async throws {
+    try await withEventFile { path in
+      let started = CallbackProbe()
+      let tailer = try IMsgEventTailer(
+        path: path,
+        didStart: { Task { await started.record() } },
+        didStop: {})
+      defer { tailer.stop() }
+      var iterator = tailer.events().makeAsyncIterator()
+      await started.wait()
+
+      let rotated = path + ".1"
+      try FileManager.default.moveItem(atPath: path, toPath: rotated)
+      try appendEvents(["old-inode"], to: rotated)
+      let oldEvent = try await iterator.next()
+      #expect(oldEvent?.name == "old-inode")
+      #expect(!FileManager.default.fileExists(atPath: path))
+
+      try eventLine("replacement").write(
+        to: URL(fileURLWithPath: path), atomically: false, encoding: .utf8)
+      let newEvent = try await iterator.next()
+      #expect(newEvent?.name == "replacement")
+    }
+  }
+
   @Test
   func missingPathCanBeCreatedPrivatelyAndReceiveLaterAppend() async throws {
     let directory = NSTemporaryDirectory() + "/imsg-tailer-create-\(UUID().uuidString)"
