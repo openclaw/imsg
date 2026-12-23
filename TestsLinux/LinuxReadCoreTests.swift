@@ -249,6 +249,25 @@ private func appleEpoch(_ date: Date) -> Int64 {
   return Int64(seconds * 1_000_000_000)
 }
 
+@Test
+func linuxSearchSurvivesClosingAnotherStore() throws {
+  let databaseURL = try makeTemporaryDatabase()
+  defer { try? FileManager.default.removeItem(at: databaseURL.deletingLastPathComponent()) }
+  try seedDatabase(at: databaseURL)
+
+  let store = try MessageStore(path: databaseURL.path)
+  weak var closedStore: MessageStore?
+  do {
+    let other = try MessageStore(path: databaseURL.path)
+    closedStore = other
+    let matches = try other.searchMessages(query: "reply from mac", match: "exact", limit: 1)
+    #expect(matches.map(\.rowID) == [2])
+  }
+  #expect(closedStore == nil)
+  let matches = try store.searchMessages(query: "hello from linux", match: "exact", limit: 1)
+  #expect(matches.map(\.rowID) == [1])
+}
+
 @Test(arguments: ["contains", "exact"])
 func linuxSearchMatchesUnicode(match: String) throws {
   let databaseURL = try makeTemporaryDatabase()

@@ -16,7 +16,6 @@ func messageSearchMatches(_ candidate: String, query: String, exact: Bool) -> Bo
 
 func registerMessageSearch(in db: Connection) throws {
   // SQLite.swift's block registration crashes on Linux (upstream #1071).
-  // This C callback captures no state and lives with the connection.
   let result = sqlite3_create_function_v2(
     db.handle, "imsg_search_text", 3, SQLITE_UTF8 | SQLITE_DETERMINISTIC, nil,
     { context, _, args in
