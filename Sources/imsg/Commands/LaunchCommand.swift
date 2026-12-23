@@ -140,7 +140,7 @@ enum LaunchCommand {
       if runtime.jsonOutput {
         try JSONLines.print(["status": "error", "error": "dylib_not_found", "message": error])
       } else {
-        StdoutWriter.writeLine(error)
+        StdoutWriter.writeBlock(error)
       }
       throw IMsgError.typingIndicatorFailed("dylib not found")
     }

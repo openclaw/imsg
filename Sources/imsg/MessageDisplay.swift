@@ -29,9 +29,14 @@ func writeMessageText(
     message.unsentAt != nil
     ? "[unsent]"
     : message.editedAt != nil ? "[edited] " + content : content
-  StdoutWriter.writeLine("\(timestamp) [\(direction)] \(sender): \(body)")
+  let prefix = "\(timestamp) [\(direction)] \(sender): "
+  if message.groupTitle != nil || message.poll != nil {
+    StdoutWriter.writeLine(prefix + body)
+  } else {
+    StdoutWriter.writeBlock(body, prefix: prefix)
+  }
   if showEditHistory, let history = try store.editHistory(for: message.rowID) {
-    for line in editHistoryDisplayLines(history) { StdoutWriter.writeLine(line) }
+    for line in editHistoryDisplayLines(history) { StdoutWriter.writeBlock(line) }
   }
   if message.attachmentsCount > 0 {
     if showAttachments {

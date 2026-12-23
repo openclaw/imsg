@@ -5,6 +5,8 @@ description: "Stream new messages, edits, and unsends with filesystem-event trig
 
 `imsg watch` follows `chat.db` and emits each new message after Messages writes it. It's the right primitive for agents, dashboards, notifiers, and anything that wants near-real-time inbound.
 
+Human-readable output follows the [history formatting rules](history.md). Message bodies keep tabs and line breaks, while names and attachment labels stay on one line. Use `--json` for the original values.
+
 ## Stream all chats
 
 ```bash

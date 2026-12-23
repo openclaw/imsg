@@ -73,7 +73,7 @@ enum SearchCommand {
       let sender =
         message.isFromMe
         ? message.sender : (names[message.sender] ?? message.sender)
-      StdoutWriter.writeLine("\(timestamp) [\(direction)] \(sender): \(message.text)")
+      StdoutWriter.writeBlock(message.text, prefix: "\(timestamp) [\(direction)] \(sender): ")
     }
   }
 }

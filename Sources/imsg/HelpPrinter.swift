@@ -5,13 +5,13 @@ import IMsgRPC
 struct HelpPrinter {
   static func printRoot(version: String, rootName: String, commands: [CommandSpec]) {
     for line in renderRoot(version: version, rootName: rootName, commands: commands) {
-      StdoutWriter.writeLine(line)
+      StdoutWriter.writeBlock(line)
     }
   }
 
   static func printCommand(rootName: String, spec: CommandSpec, action: String? = nil) {
     for line in renderCommand(rootName: rootName, spec: spec, action: action) {
-      StdoutWriter.writeLine(line)
+      StdoutWriter.writeBlock(line)
     }
   }
 

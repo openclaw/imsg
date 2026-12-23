@@ -5,6 +5,8 @@ description: "Read message history from one chat with optional date, participant
 
 `imsg history` reads messages from a single chat, newest first. Messages with equal timestamps are ordered by descending row ID before applying the limit.
 
+In human-readable output, message bodies keep tabs and line breaks. Names and attachment labels stay on one line. Other control characters appear as printable Unicode codes such as `\u000d`. Use `--json` to read the original values.
+
 ## Basic read
 
 ```bash

@@ -9,7 +9,7 @@ public final class RPCWriter: RPCOutput, Sendable {
   private let flushLines: @Sendable () -> Void
 
   public convenience init() {
-    self.init(writeLine: { StdoutWriter.writeLine($0) }, flush: { StdoutWriter.flush() })
+    self.init(writeLine: { StdoutWriter.emit($0) }, flush: { StdoutWriter.flush() })
   }
 
   /// `writeLine` receives each message without its trailing newline; `flush` runs when the
@@ -58,7 +58,7 @@ public final class RPCWriter: RPCOutput, Sendable {
   }
 
   private func emit(_ line: String) {
-    sinkLock.withLock { writeLine(line) }
+    sinkLock.withLock { writeLine(StdoutWriter.printable(line)) }
   }
 }
 

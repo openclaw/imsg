@@ -25,7 +25,7 @@ enum CompletionsCommand {
 
   static func run(shell: String?, specs: [CommandSpec]) async throws {
     let output = try CompletionGenerator.generate(shell: shell, rootName: "imsg", specs: specs)
-    StdoutWriter.writeLine(output)
+    StdoutWriter.writeBlock(output)
   }
 }
 

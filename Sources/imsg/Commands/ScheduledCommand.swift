@@ -53,8 +53,9 @@ enum ScheduledCommand {
       return
     }
     for message in messages {
-      StdoutWriter.writeLine(
-        "\(CLIISO8601.format(message.scheduledAt)) \(message.guid) [\(message.chatID)] \(message.text)"
+      StdoutWriter.writeBlock(
+        message.text,
+        prefix: "\(CLIISO8601.format(message.scheduledAt)) \(message.guid) [\(message.chatID)] "
       )
     }
   }
