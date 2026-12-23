@@ -1,5 +1,6 @@
 import Foundation
 import SQLite
+import SQLite3
 import Testing
 
 @testable import IMsgCore
@@ -139,4 +140,29 @@ func messagesAfterPageResolvesPreviewPastAnInterleavedChatRow() throws {
   #expect(second.messages.map(\.rowID) == [2])
   #expect(second.nextRowID == 3)
   #expect(second.hasMore == false)
+}
+
+@Test
+func messagesAfterPageEnrichesTrailingPreviewsWithinSQLiteVariableLimit() throws {
+  let db = try makeURLPreviewTestDB()
+  _ = sqlite3_limit(db.handle, SQLITE_LIMIT_VARIABLE_NUMBER, 999)
+  let date = Date(timeIntervalSince1970: 1_700_000_000)
+  try db.run("INSERT INTO handle(ROWID, id) VALUES (1, 'sender@example.invalid')")
+  try db.transaction {
+    for rowID in Int64(1)...501 {
+      try insertURLPreviewTestMessage(
+        db, rowID: rowID, chatID: rowID, text: "See https://example.com",
+        guid: "text-\(rowID)", date: date)
+    }
+    try insertURLPreviewTestMessage(
+      db, rowID: 502, chatID: 500, text: "https://example.com", guid: "preview",
+      balloonBundleID: MessageStore.urlPreviewBalloonBundleID, date: date.addingTimeInterval(1))
+  }
+
+  let store = try MessageStore(connection: db, path: ":memory:")
+  let page = try store.messagesAfterPage(afterRowID: 0, chatID: nil, limit: 500)
+  #expect(page.messages.count == 500)
+  #expect(page.messages.last?.urlPreview?.rowID == 502)
+  #expect(page.nextRowID == 500)
+  #expect(page.hasMore)
 }
