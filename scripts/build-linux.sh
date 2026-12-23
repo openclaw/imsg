@@ -21,15 +21,12 @@ TARGET_TRIPLE=$(swift -print-target-info | python3 -c 'import json,sys; print(js
 TARGET_ARCH="${TARGET_TRIPLE%%-*}"
 ARCHIVE_NAME="${APP_NAME}-linux-${TARGET_ARCH}.tar.gz"
 
-# Swift 6.4's default Swift Build backend omits ICU libraries from static links.
-# Keep the standalone archive contract on SwiftPM's native backend.
 BUILD_ARGS=(--build-system native -c "$BUILD_MODE" --product "$APP_NAME" --static-swift-stdlib)
 swift build "${BUILD_ARGS[@]}"
 BUILD_DIR=$(swift build "${BUILD_ARGS[@]}" --show-bin-path)
 
 cp "${BUILD_DIR}/${APP_NAME}" "${DIST_DIR}/${APP_NAME}"
 if [[ "$BUILD_MODE" == "release" ]]; then
-  # Keep SwiftPM's original binary intact for local debugging and symbolication.
   strip --strip-debug "${DIST_DIR}/${APP_NAME}"
 fi
 for bundle in "${BUILD_DIR}"/*.bundle "${BUILD_DIR}"/*.resources; do

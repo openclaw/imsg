@@ -133,3 +133,34 @@ func developmentHelperGeneratesVersionAndTargetsDeclaredMacOSMinimum() throws {
     contentsOf: sources.appendingPathComponent("IMsgRPC/Version.swift"), encoding: .utf8)
   #expect(cliVersion.contains(version))
 }
+
+@Test(arguments: ["debug", "release"])
+func linuxArchivePreservesBuildProduct(mode: String) throws {
+  let root = try buildFixture()
+  defer { try? FileManager.default.removeItem(at: root) }
+  let product = root.appendingPathComponent("imsg")
+  try "original".write(to: product, atomically: true, encoding: .utf8)
+  let script = buildScriptRoot.appendingPathComponent("scripts/build-linux.sh").path
+  let tools = #"""
+    uname() { echo Linux; }
+    swift() {
+      case "$1" in
+        -print-target-info) echo '{"target":{"triple":"fixture-linux"}}' ;;
+        build) if [[ "${!#}" == --show-bin-path ]]; then pwd; fi ;;
+        *) return 1 ;;
+      esac
+    }
+    strip() {
+      [[ $# == 2 && $1 == --strip-debug ]] || return 1
+      printf stripped > "$2"
+    }
+    export -f uname swift strip
+    export OUTPUT_DIR="$PWD" BUILD_MODE="$1"
+    exec /bin/bash "$0"
+    """#
+  _ = try runBuildTool("/bin/bash", ["-c", tools, script, mode], at: root)
+  let archive = root.appendingPathComponent("imsg-linux-fixture.tar.gz")
+  let packed = try runBuildTool("/usr/bin/tar", ["-xOzf", archive.path, "./imsg"], at: root)
+  #expect(try String(contentsOf: product, encoding: .utf8) == "original")
+  #expect(packed == (mode == "release" ? "stripped" : "original"))
+}
