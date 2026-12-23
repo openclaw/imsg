@@ -78,8 +78,6 @@ func whoisLocalReportsUnknownForNewContact() async throws {
 
 @Test
 func whoisLocalDoesNotInvokeBridge() async throws {
-  // The local path must resolve purely from the injected store/resolver and
-  // never touch the IMCore bridge (which would require SIP).
   let values = ParsedValues(
     positional: [],
     options: ["address": ["friend@example.com"]],

@@ -37,10 +37,6 @@ func injectedHelperReportsAuthoritativeMultipartCapability() throws {
 
 @Test
 func bridgeMessagingCommandsExposeChatRequirement() throws {
-  // Each new bridge messaging command requires a `--chat` option (the chat
-  // guid is the universal addressing key in v2). Ensure missing args bubble
-  // up as a parse-time error rather than dropping into the bridge with empty
-  // strings.
   let cases: [(name: String, args: [String])] = [
     ("send-rich", ["--text", "hello"]),
     ("poll", ["send", "--question", "Dinner?", "--option", "A", "--option", "B"]),
