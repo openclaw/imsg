@@ -91,7 +91,6 @@ extension MessageStore {
         matchedRows.append(try decodeReactionRow(row, messageID: messageID))
       }
     }
-    // Preserve nanosecond order before converting timestamps to Foundation Date.
     matchedRows.sort {
       $0.timestamp == $1.timestamp ? $0.rowID < $1.rowID : $0.timestamp < $1.timestamp
     }
