@@ -1,8 +1,6 @@
 import Foundation
 import IMsgCore
 
-/// The balloon and its question caption are separate sends. Keep caption failure
-/// or uncertainty separate so callers never retry an already-created poll.
 package enum PollCaptionStatus {
   package enum VerificationOutcome: Equatable, Sendable {
     case delivered
@@ -42,9 +40,6 @@ package enum PollCaptionStatus {
     ]
   }
 
-  /// The caption transport returned an error. Only `not_started` proves it was
-  /// not sent; every other typed disposition and every untyped error remain
-  /// delivery-unknown.
   static func failed(_ error: Error) -> [String: Any] {
     var status: [String: Any] = ["requested": true, "sent": NSNull()]
     if let failure = error as? DeliveryFailure {
@@ -60,18 +55,14 @@ package enum PollCaptionStatus {
     return status
   }
 
-  /// True when `status` describes a caption that was wanted but never arrived.
   package static func isUndelivered(_ status: [String: Any]) -> Bool {
     (status["requested"] as? Bool) == true && (status["sent"] as? Bool) == false
   }
 
-  /// True when the caption may still arrive and must not be retried blindly.
   package static func isDeliveryUnknown(_ status: [String: Any]) -> Bool {
     (status["requested"] as? Bool) == true && status["sent"] is NSNull
   }
 
-  // RPC mutations share one lane. Bound the extra verification wait so an
-  // offline recipient does not hold every queued mutation for the CLI deadline.
   static let rpcVerifyTimeout: TimeInterval = 2
 
   package static func verifyCaption(
@@ -96,9 +87,6 @@ package enum PollCaptionStatus {
           }
         }
       } catch {
-        // The database became unreadable mid-check. That is "we could not
-        // look", never "it did not arrive". Returning `.failed` here would report
-        // a delivery verdict this code did not earn.
         return .unavailable
       }
       let nextPoll = clock.now + .milliseconds(100)
@@ -107,7 +95,6 @@ package enum PollCaptionStatus {
     return .unknown
   }
 
-  /// Maps a verification outcome onto the reported status.
   static func status(
     forVerification outcome: VerificationOutcome, messageGUID: String
   ) -> [String: Any] {
@@ -122,7 +109,6 @@ package enum PollCaptionStatus {
     return status
   }
 
-  /// Finishes the caption before CLI output; the successful poll remains successful.
   package static func sendCaption(
     after data: [String: Any],
     chat: String,
