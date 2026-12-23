@@ -28,5 +28,6 @@ func databaseCheckReportsOnlyPathFreeSchemaReadiness() throws {
   #expect(failed.status == 1)
   #expect(failed.output.isEmpty)
   #expect(!failed.error.contains(missing))
+  #expect(!failed.error.contains(URL(fileURLWithPath: missing).lastPathComponent))
   #expect(!FileManager.default.fileExists(atPath: missing))
 }

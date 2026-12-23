@@ -24,7 +24,6 @@ public enum DatabaseReadiness {
       database.busyTimeout = 1
       try check(database)
     } catch {
-      // SQLite errors can include the input path; keep the diagnostic path-free.
       throw Failure.unavailable
     }
   }
