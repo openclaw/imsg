@@ -26,8 +26,6 @@ extension MessageStore {
     return columns
   }
 
-  // Outgoing rows join the recipient's handle, so the local account in
-  // destination_caller_id is the real sender. Keep in sync with senderSQL.
   static func resolvedSender(handle: String, destinationCallerID: String, isFromMe: Bool) -> String
   {
     guard !destinationCallerID.isEmpty, isFromMe || handle.isEmpty else { return handle }

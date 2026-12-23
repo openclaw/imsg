@@ -84,8 +84,6 @@ extension MessageStore {
     let body = try dataValue(row, "body")
     let isFromMe = try boolValue(row, "is_from_me")
     let handle = try stringValue(row, "sender")
-    // Only outgoing reactions take the local account; a received reaction without a handle
-    // keeps its empty sender so consumers never credit it to the local account.
     let sender =
       isFromMe
       ? Self.resolvedSender(
