@@ -269,7 +269,6 @@ actor SubscriptionStore {
         tasks.append((Reservation(id: id, generation: generation), task))
       }
     }
-    // Keep ownership while awaiting cleanup so overlapping callers drain the same tasks.
     for (reservation, task) in tasks {
       await task.value
       complete(reservation)

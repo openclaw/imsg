@@ -97,7 +97,6 @@ extension RPCServer {
       throw RPCError.invalidParams("subscription must be a positive integer")
     }
     await subscriptions.cancel(subID)
-    // Awaiting the task makes this response the final output for the subscription.
     respond(id: id, result: ["ok": true])
   }
 }
