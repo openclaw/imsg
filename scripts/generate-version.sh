@@ -13,9 +13,6 @@ public enum IMsgVersion {
 }
 SWIFT
 
-# Generated header consumed by the injected helper (IMsgHelper) so the dylib
-# can report the release it was built from; `status` and `launch` compare it
-# against the running CLI version to detect a stale injected dylib.
 HELPER_HEADER_OUTPUT="$ROOT/Sources/IMsgHelper/BridgeVersion.h"
 mkdir -p "$(dirname "$HELPER_HEADER_OUTPUT")"
 cat > "$HELPER_HEADER_OUTPUT" <<HEADER

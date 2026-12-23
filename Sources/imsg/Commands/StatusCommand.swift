@@ -52,7 +52,6 @@ enum StatusCommand {
       }
     }()
 
-    // Probe the bridge for v2 readiness + selector availability.
     var bridgeVersion: Int = 0
     var v2Ready: Bool = false
     var selectors: [String: Bool] = [:]
@@ -74,16 +73,11 @@ enum StatusCommand {
           Re-inject it with `imsg launch`.
           """
       } catch {
-        // Reply errors and prepublication failures do not establish a hung helper.
       }
     }
 
     let advancedAvailable = availability.available && unresponsiveMessage == nil
 
-    // A dylib injected by an older release keeps answering pings forever
-    // (Messages.app stays up for weeks), so a CLI upgrade alone does not
-    // update the bridge. Surface the mismatch instead of failing deep inside
-    // feature requests with confusing RPC errors.
     let helperVersionMismatch: String? = {
       guard helperResponded, helperVersion != IMsgVersion.current else { return nil }
       guard let helperVersion else {

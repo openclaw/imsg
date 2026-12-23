@@ -155,15 +155,6 @@ enum LaunchCommand {
 
     launcher.dylibPath = resolvedPath
 
-    // A dylib injected by an older release keeps answering the readiness ping,
-    // so ensureRunning() would silently keep the stale bridge. Pass the CLI's
-    // version as the expectation: the launcher's readiness check (which runs
-    // under the launch coordinator's lock) reuses the running helper only when
-    // it reports the current version and kills + relaunches otherwise. Forcing
-    // skips the check entirely. No preliminary probe happens here — probing
-    // before the lock would race a competing CLI for the legacy IPC response
-    // files, so all version inspection is done inside the coordinated
-    // readiness check.
     let expectedHelperVersion = force ? nil : IMsgVersion.current
 
     if !runtime.jsonOutput && interactive {
@@ -172,9 +163,6 @@ enum LaunchCommand {
     }
 
     do {
-      // Both paths replace through the coordinator: the readiness check (and
-      // the skip when forcing) runs under the launch lock, so overlapping
-      // launchers serialize and recheck instead of double-killing Messages.
       try await launcher.ensureRunning(
         expectedHelperVersion: expectedHelperVersion,
         force: force

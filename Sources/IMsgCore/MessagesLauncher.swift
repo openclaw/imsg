@@ -104,10 +104,6 @@ import Foundation
         .pingWithoutLaunching(timeout: timeout)
     }
 
-    /// Readiness check used by ensureRunning: a ready helper is only reused
-    /// when it reports the expected release version. Runs inside the launch
-    /// coordinator's lock, so a stale helper found here is replaced by the
-    /// same launch operation instead of an unlocked kill afterwards.
     func isInjectedAndReadyForLaunch(expectedHelperVersion: String?) -> Bool {
       guard isInjectedAndReady() else {
         return false
@@ -118,8 +114,6 @@ import Foundation
       return helperVersion() == expectedHelperVersion
     }
 
-    /// Version reported by the currently injected dylib, if it is ready and
-    /// new enough to expose one. Older helpers simply omit the field.
     func helperVersion() -> String? {
       if let helperVersionOverride {
         return helperVersionOverride()
