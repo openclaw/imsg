@@ -44,7 +44,6 @@
       if lookup.contains("@") {
         return state.catalog.emailToName[lookup.lowercased()]
       }
-      // Reuse parsed phone metadata under the catalog's lock, including concurrent lookups.
       condition.lock()
       defer { condition.unlock() }
       let normalized = normalizer.normalize(lookup, region: region)
@@ -105,7 +104,6 @@
       while true {
         let authorization = source.authorization()
         if lastAuthorization != authorization {
-          // A cached reader must clear revoked/source-switched data even during a stalled load.
           apply(.unauthorized)
           lastAuthorization = authorization
           authorizationGeneration &+= 1
@@ -135,8 +133,6 @@
           condition.unlock()
           let result = loadCatalog()
           condition.lock()
-          // Publish and decide under the same lock; a cached caller must not consume
-          // an invalidation and start another refresh before this caller resumes.
           finishRefresh(result, authorization: authorization, generation: generation)
           if invalidated { continue }
         }
@@ -147,7 +143,6 @@
     private func finishRefresh(
       _ result: LoadResult, authorization: ContactCatalogAuthorization, generation: UInt64
     ) {
-      // Also reject a read that spans an observed revoke/regrant of the same source.
       let sourceChanged =
         source.authorization() != authorization || authorizationGeneration != generation
       apply(sourceChanged ? .unauthorized : result)

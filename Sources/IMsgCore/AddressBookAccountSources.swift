@@ -8,8 +8,6 @@
         .appendingPathComponent("Library/Accounts/Accounts4.sqlite")
     }
 
-    // A Contacts account can inherit delegation from its parent iCloud account.
-    // Read only the identifiers, parent links and delegation flags needed for ordering.
     static func childDelegateSourceIdentifiers(accountsDatabase: URL?) -> Set<String> {
       guard let accountsDatabase else { return [] }
       do {
@@ -50,7 +48,6 @@
         }
         return result
       } catch {
-        // Account metadata is optional; its absence must not disable Contacts reads.
         return []
       }
     }
