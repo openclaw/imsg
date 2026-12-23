@@ -343,7 +343,6 @@ extension MessageStore {
     let stamp = try mutationStamp(row, columns: columns)
     let editedAt = stamp.edited > 0 ? appleDate(from: stamp.edited) : nil
     let unsentAt = stamp.retracted > 0 ? appleDate(from: stamp.retracted) : nil
-    // An edited body is authoritative, even when empty or no longer decodable.
     var resolvedText = text
     if unsentAt != nil {
       resolvedText = ""
@@ -437,7 +436,6 @@ extension MessageStore {
     if let associatedType = row.associatedType, ReactionType.isReaction(associatedType) {
       return nil
     }
-    // Not the reply_to_guid column: Messages points it at the previous row on most messages.
     let threadOriginatorGUID = normalizeAssociatedGUID(row.threadOriginatorGUID)
     if !threadOriginatorGUID.isEmpty {
       return threadOriginatorGUID

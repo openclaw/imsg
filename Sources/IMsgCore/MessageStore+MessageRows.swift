@@ -100,7 +100,6 @@ struct MessagesAfterBatch {
 }
 
 struct MessageRowSelection {
-  // ROWID cursors represent physical messages, even when a row belongs to multiple chats.
   static let canonicalChatID =
     "(SELECT MIN(chat_id) FROM chat_message_join WHERE message_id = m.ROWID)"
   static let scopedChatJoin = "JOIN chat_message_join cmj ON m.ROWID = cmj.message_id"
@@ -131,7 +130,6 @@ struct MessageRowSelection {
     let payloadDataColumn =
       schema.hasPayloadDataColumn
       ? "CASE WHEN \(pollCandidatePredicate) THEN m.payload_data ELSE NULL END" : "NULL"
-    // Edited rows need it for retracted parts.
     let summaryInfoPredicate =
       schema.hasDateEditedColumn
       ? "(\(pollCandidatePredicate) OR m.date_edited > 0)" : pollCandidatePredicate
