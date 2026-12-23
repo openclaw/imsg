@@ -86,8 +86,6 @@ private struct UnreadMessagesQuery {
     let selection = MessageRowSelection(store: store, chatIDColumn: "cmj.chat_id")
     self.selection = selection
     let placeholders = Array(repeating: "?", count: chatIDs.count).joined(separator: ", ")
-    // Start with the small unread index instead of looking up every row in each chat.
-    // Without that index, let SQLite choose the cheaper traversal for the copied schema.
     let chatJoin = store.schema.hasUnreadMessageIndex ? "CROSS JOIN" : "JOIN"
     self.sql = """
       SELECT \(selection.selectList)
@@ -128,7 +126,6 @@ private struct ChatInfoQuery {
 
   init(chatID: ChatID, schema: MessageStoreSchema) {
     let routing = ChatRoutingSelection(schema: schema)
-    // ChatInfo.name also backs JSON display_name; preserve stored empty titles.
     self.sql = """
       SELECT c.ROWID AS chat_rowid, IFNULL(c.chat_identifier, '') AS identifier, IFNULL(c.guid, '') AS guid,
              IFNULL(c.display_name, c.chat_identifier) AS name, IFNULL(c.service_name, '') AS service,
@@ -174,8 +171,6 @@ extension MessageStore {
         return rows.map { chat(from: $0, unreadCount: counts[$0.id]) }
       }
 
-      // The SQL predicate narrows the candidate set cheaply, then logical-message counting
-      // rejects false positives such as unread URL-preview rows attached to read text rows.
       let batchLimit = max(limit, 50)
       var offset = 0
       var result: [Chat] = []
