@@ -136,7 +136,6 @@ extension MessageStore {
       : ""
     let selection = MessageRowSelection(store: self, chatIDColumn: "cmj.chat_id")
 
-    // Keep each VALUES block below SQLite's historical 999-variable limit.
     for start in stride(from: 0, to: pageBases.count, by: 400) {
       let end = min(start + 400, pageBases.count)
       let batch = pageBases[start..<end]
