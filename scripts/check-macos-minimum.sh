@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Keep every shipping slice compatible with the documented macOS 14 minimum.
 [[ "$#" -gt 0 ]] || { echo "Usage: $0 <Mach-O file>..." >&2; exit 2; }
 for binary in "$@"; do
   arches=$(lipo -archs "$binary")
