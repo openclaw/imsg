@@ -82,7 +82,7 @@ enum ReadCommand {
     if runtime.jsonOutput {
       try JSONLines.print(ReadResult(success: true, handle: resolvedIdentifier, markedAsRead: true))
     } else {
-      Swift.print("marked as read: \(resolvedIdentifier)")
+      StdoutWriter.writeLine("marked as read: \(resolvedIdentifier)")
     }
   }
 }

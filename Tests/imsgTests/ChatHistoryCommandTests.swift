@@ -227,6 +227,33 @@ func chatsCommandIncludesContactNameInJson() async throws {
 }
 
 @Test
+func historyKeepsBodyLayoutAndSingleLineLabels() async throws {
+  let path = try CommandTestDatabase.makePath()
+  let text = "one\ttwo\nthree\r四\u{7f}\u{86} 👋🏽"
+  try Connection(path).run("UPDATE message SET text = ?", text)
+  let resolver = MockContactResolver(names: ["+123": "A\nB\tC\u{2028}D\u{2029}E"])
+  for json in [false, true] {
+    let values = ParsedValues(
+      positional: [], options: ["db": [path], "chatID": ["1"]],
+      flags: json ? ["jsonOutput"] : [])
+    let (output, _) = try await StdoutCapture.capture {
+      try await HistoryCommand.run(
+        values: values, runtime: RuntimeOptions(parsedValues: values),
+        contactResolverFactory: { resolver })
+    }
+    #expect(!output.contains("\u{7f}"))
+    #expect(!output.contains("\u{86}"))
+    if json {
+      let payload = try commandTestJSONObject(from: output)
+      #expect(payload["text"] as? String == text)
+    } else {
+      #expect(output.contains("[recv] A\\u000aB\\u0009C\\u2028D\\u2029E: one\ttwo\nthree\\u000d四"))
+      #expect(output.contains("\\u007f\\u0086 👋🏽"))
+    }
+  }
+}
+
+@Test
 func historyCommandUsesContactNameForPlainIncomingSender() async throws {
   let path = try CommandTestDatabase.makePath()
   let values = ParsedValues(

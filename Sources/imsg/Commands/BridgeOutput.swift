@@ -11,7 +11,7 @@ enum BridgeOutput {
     if runtime.jsonOutput {
       try? JSONLines.printObject(data)
     } else {
-      StdoutWriter.writeLine(summary)
+      StdoutWriter.writeBlock(summary)
     }
   }
 
