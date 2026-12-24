@@ -52,8 +52,6 @@ public enum ProcessTimeout {
     if process.isRunning {
       kill(pid, SIGKILL)
     }
-    // The leader may exit on SIGTERM while a descendant ignores it. Escalate
-    // the captured group independently of the leader's state.
     if ownsProcessGroup {
       kill(-pid, SIGKILL)
     }
