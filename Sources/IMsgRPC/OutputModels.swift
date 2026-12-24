@@ -147,7 +147,6 @@ struct MessagePayload: Codable {
   let urlPreview: URLPreviewPayload?
   let poll: MessagePollEvent?
 
-  // Reaction event metadata (populated when this message is a reaction event)
   let isReaction: Bool?
   let reactionType: String?
   let reactionEmoji: String?
@@ -206,7 +205,6 @@ struct MessagePayload: Codable {
         : nil
     }
 
-    // Reaction event metadata
     if message.isReaction {
       self.isReaction = true
       self.reactionType = message.reactionType?.name

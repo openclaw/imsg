@@ -88,9 +88,9 @@ func rpcMessagesAfterIncludesAttachmentMetadataWhenRequested() async throws {
   #expect(attachments.first?["transfer_name"] as? String == "example.jpg")
 }
 
-@Test
-func rpcMessagesAfterCanPageReactionEventsWithoutCursorLoss() async throws {
-  let store = try makeMessagesAfterReactionStore()
+@Test(arguments: [false, true])
+func rpcMessagesAfterCanPageReactionEventsWithoutCursorLoss(removesCustomReaction: Bool) async throws {
+  let store = try makeMessagesAfterReactionStore(removesCustomReaction: removesCustomReaction)
   let output = TestRPCOutput()
   let server = RPCServer(store: store, verbose: false, output: output)
 
@@ -101,7 +101,12 @@ func rpcMessagesAfterCanPageReactionEventsWithoutCursorLoss() async throws {
   let first = try #require(output.responses.first?["result"] as? [String: Any])
   let firstMessages = try #require(first["messages"] as? [[String: Any]])
   #expect(firstMessages.compactMap { testInt64($0["id"]) } == [6])
-  #expect(firstMessages.first?["is_reaction"] as? Bool == true)
+  let reaction = try #require(firstMessages.first)
+  #expect(reaction["is_reaction"] as? Bool == true)
+  #expect(reaction["reaction_type"] as? String == (removesCustomReaction ? "custom" : "like"))
+  #expect(reaction["reaction_emoji"] as? String == (removesCustomReaction ? "🪴" : "👍"))
+  #expect(reaction["is_reaction_add"] as? Bool == !removesCustomReaction)
+  #expect(reaction["reacted_to_guid"] as? String == "parent-guid")
   #expect(testInt64(first["next_rowid"]) == 6)
   #expect(first["has_more"] as? Bool == true)
 
@@ -112,7 +117,10 @@ func rpcMessagesAfterCanPageReactionEventsWithoutCursorLoss() async throws {
   let second = try #require(output.responses.last?["result"] as? [String: Any])
   let secondMessages = try #require(second["messages"] as? [[String: Any]])
   #expect(secondMessages.compactMap { testInt64($0["id"]) } == [7])
-  #expect(secondMessages.first?["is_reaction"] == nil)
+  let message = try #require(secondMessages.first)
+  for key in ["is_reaction", "reaction_type", "reaction_emoji", "is_reaction_add", "reacted_to_guid"] {
+    #expect(message[key] == nil)
+  }
   #expect(testInt64(second["next_rowid"]) == 7)
   #expect(second["has_more"] as? Bool == false)
 }
@@ -201,7 +209,7 @@ private func makeMessagesAfterStore(rows: [(Int64, Int64, Date)]) throws -> Mess
   )
 }
 
-private func makeMessagesAfterReactionStore() throws -> MessageStore {
+private func makeMessagesAfterReactionStore(removesCustomReaction: Bool) throws -> MessageStore {
   let db = try Connection(.inMemory)
   try CommandTestDatabase.createSchema(
     db,
@@ -223,6 +231,13 @@ private func makeMessagesAfterReactionStore() throws -> MessageStore {
     CommandTestDatabase.appleEpoch(Date(timeIntervalSince1970: 1_700_000_001)),
     CommandTestDatabase.appleEpoch(Date(timeIntervalSince1970: 1_700_000_002))
   )
+  if removesCustomReaction {
+    try db.run("ALTER TABLE message ADD COLUMN associated_message_emoji TEXT")
+    try db.run(
+      "UPDATE message SET associated_message_type = 3006, associated_message_emoji = ? WHERE ROWID = 6",
+      "🪴"
+    )
+  }
   try db.run("INSERT INTO chat_message_join(chat_id, message_id) VALUES (1, 6), (1, 7)")
   return try MessageStore(connection: db, path: ":memory:")
 }
