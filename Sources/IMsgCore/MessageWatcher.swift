@@ -316,13 +316,11 @@ private final class WatchState: @unchecked Sendable {
           return
         }
         cursor = max(cursor, message.rowID)
-        // Commit dedupe only for rows reached after chat resolution; later rows must survive retries.
         if store.isURLPreviewBalloon(message), urlBalloonDedupe.shouldSkip(message) { continue }
         guard filter.allows(message) else { continue }
         willYield?(message)
         switch continuation.yield(message) {
         case .enqueued:
-          // This is the last cursor guaranteed to reach the consumer if a later yield overflows.
           resumeAfterRowID = message.rowID
         case .dropped:
           finish(throwing: MessageWatcherOverflowError(resumeAfterRowID: resumeAfterRowID))
@@ -351,14 +349,12 @@ private final class WatchState: @unchecked Sendable {
     guard version != mutationDatabaseVersion else { return }
     let current = try store.mutationStamps(chatID: chatID)
     mutationStamps = mutationStamps.filter { current[$0.key] != nil }
-    // Capture every not-yet-emitted row before the bounded update loop can return.
     for (rowID, stamp) in current where rowID > cursor {
       mutationStamps[rowID] = stamp
     }
     var processed = 0
     for rowID in current.keys.sorted() {
       guard let stamp = current[rowID], stamp != mutationStamps[rowID] else { continue }
-      // Rows still ahead of the creation cursor will be emitted with their current content.
       guard rowID <= cursor else { continue }
       if processed >= configuration.batchLimit {
         queue.async { self.poll() }
