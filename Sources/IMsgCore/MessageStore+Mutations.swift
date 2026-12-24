@@ -19,8 +19,6 @@ struct MessageMutationStamp: Equatable {
 }
 
 extension MessageMutationStamp {
-  // Messages usually leaves date_retracted at 0 and records an unsend as retracted parts (rp).
-  // Unsending only some of the original parts (otr) leaves the rest, so that stays an edit.
   init(dateEdited: Int64, dateRetracted: Int64, summaryInfo: Data) {
     edited = dateEdited
     if dateRetracted > 0 {
