@@ -68,8 +68,6 @@ extension MessageStore {
       throw IMsgError.invalidISODate("non-finite timestamp")
     }
     if let integer = Int64(exactly: nanoseconds) { return integer }
-    // SQLite can compare a REAL bound beyond its INTEGER range without clipping
-    // a valid date or accidentally including a row at Int64.min/max.
     return nanoseconds
   }
 

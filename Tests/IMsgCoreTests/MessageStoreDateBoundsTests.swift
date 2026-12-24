@@ -24,6 +24,12 @@ func historyComparesDistantDateBoundsWithoutClipping(iso: String) throws {
   let distantPast = iso.hasPrefix("0001")
   #expect(try store.messages(chatID: 1, limit: 10, filter: start).count == (distantPast ? 3 : 0))
   #expect(try store.messages(chatID: 1, limit: 10, filter: end).count == (distantPast ? 0 : 3))
+
+  let date = try #require(start.startDate)
+  let bound = try MessageStore.appleEpoch(date)
+  let outsideIntegerRange =
+    try db.scalar("SELECT ? NOT BETWEEN ? AND ?", bound, Int64.min, Int64.max) as? Int64
+  #expect(outsideIntegerRange == 1)
 }
 
 @Test
