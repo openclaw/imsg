@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show caller-supplied text under native voice messages with `send-attachment --audio --transcription` or `transcription` in RPC `send.attachment`.
+
 - Keep names and attachment labels on one line and show control characters as printable codes. Message bodies retain tabs and line breaks, and decoded JSON values stay the same.
 
 ## 0.22.3 - 2026-12-22

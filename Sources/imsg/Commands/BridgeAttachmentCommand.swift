@@ -17,6 +17,9 @@ enum SendAttachmentCommand {
           .make(
             label: "transport", names: [.long("transport")],
             help: "transport to use: auto|dylib|applescript"),
+          .make(
+            label: "transcription", names: [.long("transcription")],
+            help: "words to show under a voice message (requires --audio)"),
         ],
         flags: [
           .make(label: "audio", names: [.long("audio")], help: "send as audio message")
@@ -55,6 +58,10 @@ enum SendAttachmentCommand {
     if transport == "applescript" && audio {
       throw ParsedValuesError.invalidOption("audio")
     }
+    let transcription = values.option("transcription") ?? ""
+    if !transcription.isEmpty && !audio {
+      throw ParsedValuesError.invalidOption("transcription")
+    }
     let replyTo = values.option("replyTo")
     if transport == "applescript" && replyTo != nil {
       throw ParsedValuesError.invalidOption("reply-to")
@@ -69,6 +76,9 @@ enum SendAttachmentCommand {
       ]
       if let replyTo {
         params["selectedMessageGuid"] = replyTo
+      }
+      if !transcription.isEmpty {
+        params["transcription"] = transcription
       }
       do {
         let data = try await invokeBridge(.sendAttachment, params)
