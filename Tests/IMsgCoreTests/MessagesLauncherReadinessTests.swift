@@ -10,22 +10,40 @@ func launcherRejectsLegacyOnlyReadiness() async throws {
   defer { try? FileManager.default.removeItem(at: root) }
   let launcher = MessagesLauncher(containerPath: root.path, readyCheck: { true })
   let response = root.appendingPathComponent(".imsg-response.json")
-  let responder = Task.detached {
-    let command = root.appendingPathComponent(".imsg-command.json")
-    while !Task.isCancelled {
-      if let data = try? Data(contentsOf: command), data.count > 2 {
-        try Data(#"{"success":true}"#.utf8).write(to: response, options: .atomic)
-        try Data().write(to: command, options: .atomic)
+  let observed = try await withThrowingTaskGroup(of: Void.self) { group in
+    let client: Result<(accepted: Bool, emptied: Bool, ready: Bool), Error> =
+      await withCheckedContinuation { completion in
+        group.addTask {
+          let command = root.appendingPathComponent(".imsg-command.json")
+          DispatchQueue(label: "imsg.tests.legacy-readiness").async {
+            completion.resume(
+              returning: Result {
+                let reply = try launcher.sendCommandSync(action: "ping", params: [:], timeout: 2)
+                let emptied = try Data(contentsOf: response).isEmpty
+                let ready = launcher.isInjectedAndReady(timeout: 0.1)
+                return (reply["success"] as? Bool == true, emptied, ready)
+              })
+          }
+          while !Task.isCancelled {
+            if FileManager.default.fileExists(atPath: command.path),
+              try Data(contentsOf: command).count > 2
+            {
+              try Data(#"{"success":true}"#.utf8).write(to: response, options: .atomic)
+              try Data().write(to: command, options: .atomic)
+            }
+            try await Task.sleep(for: .milliseconds(5))
+          }
+        }
       }
-      try await Task.sleep(for: .milliseconds(5))
-    }
+    group.cancelAll()
+    do {
+      try await group.waitForAll()
+    } catch is CancellationError {}
+    return try client.get()
   }
-  defer { responder.cancel() }
-  let reply = try launcher.sendCommandSync(action: "ping", params: [:], timeout: 2)
-  #expect(reply["success"] as? Bool == true)
-  #expect(try Data(contentsOf: response).isEmpty)
-  let ready = await Task.detached { launcher.isInjectedAndReady(timeout: 0.1) }.value
-  #expect(!ready)
+  #expect(observed.accepted)
+  #expect(observed.emptied)
+  #expect(!observed.ready)
   let queued = try FileManager.default.contentsOfDirectory(atPath: launcher.bridgeInboxDirectory)
   #expect(queued.isEmpty)
 }
