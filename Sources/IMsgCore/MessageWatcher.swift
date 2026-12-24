@@ -368,7 +368,6 @@ private final class WatchState: @unchecked Sendable {
         continue
       }
       var message = loadedMessage
-      // Wait for late chat joins just as the creation path does.
       guard message.chatID > 0 else { continue }
       let event = actualStamp.event(since: mutationStamps[rowID])
       mutationStamps[rowID] = actualStamp

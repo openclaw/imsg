@@ -105,6 +105,40 @@ func watcherReportsEditsAndUnsendsOnceWithoutAdvancingRowCursor() async throws {
   #expect(result[2].text == "new current content")
 }
 
+@Test(.timeLimit(.minutes(1)))
+func mutationWaitsForChatMembershipBeforeEmittingEdit() async throws {
+  let store = try mutationFixture()
+  let polls = WatcherPollController()
+  defer { polls.releaseAll() }
+  let baseline = polls.pauseNextPoll()
+  let stream = MessageWatcher(store: store, didPoll: polls.didPoll).stream(
+    chatID: nil, configuration: .init(debounceInterval: 0, fallbackPollInterval: 0.01))
+  await polls.waitUntilPaused(baseline)
+
+  try store.withConnection { db in
+    try db.run("DELETE FROM chat_message_join WHERE message_id = 1")
+    try db.run("UPDATE message SET date_edited = 2000000000 WHERE ROWID = 1")
+  }
+  let unjoined = polls.pauseNextPoll()
+  polls.release(baseline)
+  await polls.waitUntilPaused(unjoined)
+
+  try store.withConnection { db in
+    try db.run("INSERT INTO chat_message_join VALUES (2, 1)")
+    try db.run("UPDATE message SET date_edited = 2000000000 WHERE ROWID = 2")
+  }
+  polls.release(unjoined)
+
+  var messages: [Message] = []
+  for try await message in stream {
+    messages.append(message)
+    if message.rowID == 2 { break }
+  }
+  #expect(messages.map(\.rowID) == [1, 2])
+  #expect(messages.map(\.chatID) == [2, 1])
+  #expect(messages.map(\.mutationEvent) == [.edited, .edited])
+}
+
 @Test
 func mutationLookupPreservesSecondaryChatMembership() throws {
   let store = try mutationFixture()
