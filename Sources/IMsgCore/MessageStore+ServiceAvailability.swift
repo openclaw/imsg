@@ -84,8 +84,6 @@ extension MessageStore {
     }) ?? []
   }
 
-  /// Generate the handle-id variants Messages may have stored for a recipient.
-  ///
   /// Emails are matched verbatim (lowercased). Phone numbers are reduced to
   /// digits and expanded to the bare, country-coded, and `+`-prefixed forms,
   /// matching mac_messages_mcp's `_get_phone_formats`.
