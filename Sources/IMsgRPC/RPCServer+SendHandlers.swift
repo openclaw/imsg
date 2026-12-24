@@ -280,5 +280,4 @@ extension RPCServer {
     }
     respond(id: id, result: result)
   }
-
 }
