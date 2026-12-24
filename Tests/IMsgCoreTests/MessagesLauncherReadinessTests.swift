@@ -9,9 +9,9 @@ func launcherRejectsLegacyOnlyReadiness() async throws {
   try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
   defer { try? FileManager.default.removeItem(at: root) }
   let launcher = MessagesLauncher(containerPath: root.path, readyCheck: { true })
+  let response = root.appendingPathComponent(".imsg-response.json")
   let responder = Task.detached {
     let command = root.appendingPathComponent(".imsg-command.json")
-    let response = root.appendingPathComponent(".imsg-response.json")
     while !Task.isCancelled {
       if let data = try? Data(contentsOf: command), data.count > 2 {
         try Data(#"{"success":true}"#.utf8).write(to: response, options: .atomic)
@@ -21,6 +21,9 @@ func launcherRejectsLegacyOnlyReadiness() async throws {
     }
   }
   defer { responder.cancel() }
+  let reply = try launcher.sendCommandSync(action: "ping", params: [:], timeout: 2)
+  #expect(reply["success"] as? Bool == true)
+  #expect(try Data(contentsOf: response).isEmpty)
   let ready = await Task.detached { launcher.isInjectedAndReady(timeout: 0.1) }.value
   #expect(!ready)
   let queued = try FileManager.default.contentsOfDirectory(atPath: launcher.bridgeInboxDirectory)
@@ -59,4 +62,26 @@ func launcherReadinessUsesV2WithoutLaunching() async throws {
   try await responder.value
   #expect(
     !FileManager.default.fileExists(atPath: root.appendingPathComponent(".imsg-command.json").path))
+}
+
+@Test(.timeLimit(.minutes(1)))
+func launcherKeepsLegacyResponseUntilCommandIsCleared() throws {
+  let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+  defer { try? FileManager.default.removeItem(at: root) }
+  let launcher = MessagesLauncher(containerPath: root.path)
+  let response = root.appendingPathComponent(".imsg-response.json")
+  let pendingReply = Data(#"{"success":true}"#.utf8)
+  try pendingReply.write(to: response)
+
+  do {
+    _ = try launcher.sendCommandSync(action: "ping", params: [:], timeout: 0.15)
+    Issue.record("Expected a timeout while the command was pending")
+  } catch MessagesLauncherError.commandTimeout(let action) {
+    #expect(action == "ping")
+  }
+  let published = try Data(contentsOf: root.appendingPathComponent(".imsg-command.json"))
+  let command = try #require(JSONSerialization.jsonObject(with: published) as? [String: Any])
+  #expect(command["action"] as? String == "ping")
+  #expect(try Data(contentsOf: response) == pendingReply)
 }
