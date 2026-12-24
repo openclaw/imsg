@@ -250,6 +250,34 @@ func pollCommandUnvoteResolvesOptionText(updateReference: Bool) async throws {
 }
 
 @Test
+func pollCommandVoteRejectsOptionOutsidePoll() async throws {
+  let values = ParsedValues(
+    positional: ["vote"],
+    options: ["chatID": ["1"], "poll": ["poll-guid-6"], "optionID": ["choice-other"]],
+    flags: []
+  )
+  let runtime = RuntimeOptions(parsedValues: values)
+  let store = try CommandTestDatabase.makeStoreForRPCWithPollVote()
+  var bridgeCalled = false
+
+  do {
+    try await PollCommand.run(
+      values: values,
+      runtime: runtime,
+      storeFactory: { _ in store },
+      invokeBridge: { _, _ in
+        bridgeCalled = true
+        return [:]
+      }
+    )
+    Issue.record("vote accepted an option outside the selected poll")
+  } catch ParsedValuesError.invalidOption(let message) {
+    #expect(message == "option-id choice-other is not an option of poll poll-guid-6")
+  }
+  #expect(!bridgeCalled)
+}
+
+@Test
 func pollCommandVoteRejectsConflictingSelectors() async throws {
   let values = ParsedValues(
     positional: ["vote"],
