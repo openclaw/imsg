@@ -163,7 +163,6 @@ public struct Message: Sendable, Equatable {
   /// guid, text, and timestamp.
   public let urlPreview: URLPreviewMetadata?
 
-  // Reaction metadata (populated when message is a reaction event)
   /// Whether this message is a reaction event (tapback add/remove)
   public let isReaction: Bool
   /// The type of reaction (only set when isReaction is true)
