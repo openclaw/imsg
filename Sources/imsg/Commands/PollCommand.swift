@@ -262,7 +262,6 @@ enum PollCommand {
     }
   }
 
-  /// Resolve exactly one option selector against the poll's stable options.
   private static func validateOptionSelector(_ values: ParsedValues) throws {
     let directID = values.option("optionID")?.trimmingCharacters(in: .whitespacesAndNewlines)
     let indexValue = try values.optionInt64("optionIndex", name: "option-index", minimum: 1)
@@ -291,8 +290,6 @@ enum PollCommand {
       throw ParsedValuesError.invalidOption("poll (could not decode options for \(pollGuid))")
     }
 
-    // A direct UUID must still be a real option of the decoded poll — otherwise
-    // we would "send" a vote for an arbitrary GUID that is not a poll here.
     if let direct = directID, !direct.isEmpty {
       guard let match = options.first(where: { $0.id == direct }) else {
         throw ParsedValuesError.invalidOption(
