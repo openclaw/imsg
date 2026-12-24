@@ -89,7 +89,9 @@ func rpcMessagesAfterIncludesAttachmentMetadataWhenRequested() async throws {
 }
 
 @Test(arguments: [false, true])
-func rpcMessagesAfterCanPageReactionEventsWithoutCursorLoss(removesCustomReaction: Bool) async throws {
+func rpcMessagesAfterCanPageReactionEventsWithoutCursorLoss(removesCustomReaction: Bool)
+  async throws
+{
   let store = try makeMessagesAfterReactionStore(removesCustomReaction: removesCustomReaction)
   let output = TestRPCOutput()
   let server = RPCServer(store: store, verbose: false, output: output)
@@ -118,7 +120,9 @@ func rpcMessagesAfterCanPageReactionEventsWithoutCursorLoss(removesCustomReactio
   let secondMessages = try #require(second["messages"] as? [[String: Any]])
   #expect(secondMessages.compactMap { testInt64($0["id"]) } == [7])
   let message = try #require(secondMessages.first)
-  for key in ["is_reaction", "reaction_type", "reaction_emoji", "is_reaction_add", "reacted_to_guid"] {
+  for key in [
+    "is_reaction", "reaction_type", "reaction_emoji", "is_reaction_add", "reacted_to_guid",
+  ] {
     #expect(message[key] == nil)
   }
   #expect(testInt64(second["next_rowid"]) == 7)
