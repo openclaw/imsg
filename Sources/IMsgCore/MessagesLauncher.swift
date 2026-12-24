@@ -327,7 +327,6 @@ import Foundation
           responseData.count > 2
         else { continue }
 
-        // Check if command file was cleared (indicates processing completed)
         if let cmdData = try? Data(contentsOf: URL(fileURLWithPath: commandFile)),
           cmdData.count <= 2
         {
@@ -337,7 +336,6 @@ import Foundation
           else {
             throw MessagesLauncherError.invalidResponse
           }
-          // Clear response file
           try? "".write(toFile: responseFile, atomically: true, encoding: .utf8)
           return response
         }
