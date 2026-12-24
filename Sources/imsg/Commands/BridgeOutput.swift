@@ -3,7 +3,6 @@ import Foundation
 import IMsgCore
 import IMsgRPC
 
-/// Helpers shared by all bridge-backed commands.
 enum BridgeOutput {
   struct EmittedError: Error {}
 
