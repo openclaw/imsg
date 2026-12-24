@@ -2,8 +2,6 @@
 
   import Foundation
 
-  // IPC command transport for MessagesLauncher, split out of the launcher
-  // file to keep the class body within lint limits.
   extension MessagesLauncher {
     /// Send a command asynchronously.
     public func sendCommand(
