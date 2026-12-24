@@ -280,8 +280,4 @@ extension RPCServer {
     }
     respond(id: id, result: result)
   }
-
-  /// `typing` — start/stop the local-user typing indicator. Mirrors the
-  /// `imsg typing` CLI surface (which is purely a wrapper over `TypingIndicator`)
-  /// so callers that talk to `imsg rpc` over JSON-RPC have parity with the CLI.
 }
