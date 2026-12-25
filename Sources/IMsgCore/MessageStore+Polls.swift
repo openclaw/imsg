@@ -28,11 +28,6 @@ extension MessageStore {
   ) throws -> MessagePollEvent? {
     guard let poll else { return nil }
 
-    // Native poll balloons carry no title (item.title is empty); a created
-    // poll's question is sent as a separate caption message that replies to the
-    // poll (the "comment or Send" field). Backfill an empty created-poll question
-    // from that caption so the poll is self-describing to consumers — e.g.
-    // openclaw renders "📊 Poll: <question>" only when the question is present.
     if poll.kind == .created,
       poll.question?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true,
       let raw = poll.pollGUID

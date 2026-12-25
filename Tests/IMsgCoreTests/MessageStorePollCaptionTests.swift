@@ -76,15 +76,12 @@ func messageStoreAttachesDecodedPollMetadata() throws {
   #expect(normalMessage.poll == nil)
 }
 
-/// Builds a title-less created poll (native polls carry no `item.title`) plus a
-/// single reply row, and returns the enriched poll's question after a full
-/// `messages()` read. Used to prove caption backfill picks a clean caption and
-/// ignores a threaded reply.
-private func backfilledPollQuestion(
+private func readCreatedPollQuestion(
   replyText: String,
   replyAssociatedType: Int?,
   replyThreadOriginator: String?,
-  replyToGUID: String = "poll-row-guid"
+  replyToGUID: String = "poll-row-guid",
+  payloadTitle: String = ""
 ) throws -> String? {
   let db = try Connection(.inMemory)
   var options = MessageDatabaseFixture.SchemaOptions()
@@ -105,7 +102,7 @@ private func backfilledPollQuestion(
   try db.run("INSERT INTO handle(ROWID, id) VALUES (1, '+15550001000')")
 
   let definition: [String: Any] = [
-    "title": "",
+    "title": payloadTitle,
     "orderedPollOptions": [
       ["optionIdentifier": "choice-a", "pollOptionText": "A"],
       ["optionIdentifier": "choice-b", "pollOptionText": "B"],
@@ -161,7 +158,7 @@ private func backfilledPollQuestion(
 
 @Test
 func messageStorePollBackfillsQuestionFromCleanCaption() throws {
-  let question = try backfilledPollQuestion(
+  let question = try readCreatedPollQuestion(
     replyText: "What is for dinner?",
     replyAssociatedType: 0,
     replyThreadOriginator: nil
@@ -170,8 +167,19 @@ func messageStorePollBackfillsQuestionFromCleanCaption() throws {
 }
 
 @Test
+func messageStorePollKeepsPayloadTitleWhenCleanCaptionDiffers() throws {
+  let question = try readCreatedPollQuestion(
+    replyText: "A different caption",
+    replyAssociatedType: 0,
+    replyThreadOriginator: nil,
+    payloadTitle: "Choose a snack"
+  )
+  #expect(question == "Choose a snack")
+}
+
+@Test
 func messageStorePollBackfillsQuestionFromPrefixedCaptionReference() throws {
-  let question = try backfilledPollQuestion(
+  let question = try readCreatedPollQuestion(
     replyText: "What is for dinner?",
     replyAssociatedType: 0,
     replyThreadOriginator: nil,
@@ -182,7 +190,7 @@ func messageStorePollBackfillsQuestionFromPrefixedCaptionReference() throws {
 
 @Test
 func messageStorePollBackfillsQuestionFromNullAssociationType() throws {
-  let question = try backfilledPollQuestion(
+  let question = try readCreatedPollQuestion(
     replyText: "What is for dinner?",
     replyAssociatedType: nil,
     replyThreadOriginator: nil
@@ -192,7 +200,7 @@ func messageStorePollBackfillsQuestionFromNullAssociationType() throws {
 
 @Test
 func messageStorePollBackfillIgnoresThreadedReply() throws {
-  let question = try backfilledPollQuestion(
+  let question = try readCreatedPollQuestion(
     replyText: "just a reply, not the question",
     replyAssociatedType: 100,
     replyThreadOriginator: "poll-row-guid"
