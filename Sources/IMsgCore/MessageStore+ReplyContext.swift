@@ -3,16 +3,6 @@ import SQLite
 
 typealias ReplyParent = (text: String, sender: String)
 
-/// Per-query-loop memoization for parent message lookups. Reused across rows
-/// within one `messages()`/`messagesAfter()`/`searchMessages()` invocation so
-/// large pulls with many replies that share a parent (common in active group
-/// threads) issue a single SELECT per distinct parent guid rather than one per
-/// reply row.
-///
-/// Both hits and misses are cached: the outer optional records whether a guid
-/// has been looked up; the inner optional records the result. Hits return the
-/// parent body + sender; misses (absent parent, SQLite error) short-circuit
-/// the next replies to the same guid without re-querying.
 typealias ReplyParentCache = [String: ReplyParent?]
 
 extension MessageStore {
@@ -64,11 +54,6 @@ extension MessageStore {
     return text.isEmpty ? nil : text
   }
 
-  /// Walks `threadOriginatorGUID` then `replyToGUID` and returns the first
-  /// successful parent resolution, consulting `cache` to amortize repeated
-  /// lookups within one query loop. Lookup failures (absent parent, SQLite
-  /// error) are swallowed and negatively memoized so a missing parent never
-  /// blocks the inbound notification and never re-queries.
   func enrichedReplyContext(
     _ db: Connection,
     replyToGUID: String?,
