@@ -286,14 +286,16 @@ extension IMsgBridgeClient {
         action: publication.action,
         disposition: .stillInFlight,
         transport: .bridgeV2,
-        detail: "\(reason) The bridge still owns a claimed request."
+        detail: "\(reason) The bridge still owns a claimed request.",
+        request: publication
       )
     case .unreadable:
       throw BridgeFailureClassifier.deliveryFailure(
         action: publication.action,
         disposition: .stillInFlight,
         transport: .bridgeV2,
-        detail: "\(reason) The bridge inbox could not be inspected; request files were preserved."
+        detail: "\(reason) The bridge inbox could not be inspected; request files were preserved.",
+        request: publication
       )
     case .absent:
       throw BridgeFailureClassifier.deliveryFailure(
@@ -332,7 +334,8 @@ extension IMsgBridgeClient {
           action: publication.action,
           disposition: .stillInFlight,
           transport: .bridgeV2,
-          detail: "\(reason) Queue state changed during reclaim; request files were preserved."
+          detail: "\(reason) Queue state changed during reclaim; request files were preserved.",
+          request: publication
         )
       }
     }
@@ -365,7 +368,8 @@ extension IMsgBridgeClient {
         action: publication.action,
         disposition: .stillInFlight,
         transport: .bridgeV2,
-        detail: "\(reason) The unclaimed request could not be owned and removed."
+        detail: "\(reason) The unclaimed request could not be owned and removed.",
+        request: publication
       )
     }
   }

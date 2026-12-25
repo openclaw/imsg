@@ -37,17 +37,20 @@ enum BridgeFailureClassifier {
     action: BridgeAction,
     disposition: DeliveryDisposition,
     transport: DeliveryTransport,
-    detail: String
+    detail: String,
+    request: BridgeRequestPublication? = nil
   ) -> Error {
     guard action.isMutation else {
       return IMsgBridgeError.timeout(action: action.rawValue)
     }
-    return DeliveryFailure(
+    var failure = DeliveryFailure(
       disposition: disposition,
       transport: transport,
       operation: action.rawValue,
       detail: detail
     )
+    failure.request = request
+    return failure
   }
 
 }

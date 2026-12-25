@@ -90,6 +90,56 @@ func rpcStillInFlightPoisonsQueuedAndFutureMutationsButNotReadOrControl() async 
 }
 
 @Test(.timeLimit(.minutes(1)))
+func rpcMutationLaneReopensOnceTheBridgeDropsItsClaim() async throws {
+  let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: root) }
+  let launcher = MessagesLauncher(
+    containerPath: root.path,
+    readyCheck: { true },
+    injectedReadyCheck: { true }
+  )
+  let claimPath = (launcher.bridgeInboxDirectory as NSString)
+    .appendingPathComponent("late-answer.processing.4242")
+  let client = IMsgBridgeClient(
+    testing: launcher,
+    idProvider: { "late-answer" },
+    publicationObserver: { publication in
+      try? FileManager.default.moveItem(atPath: publication.requestPath, toPath: claimPath)
+    }
+  )
+  let probe = MutationProbe()
+  let output = TestRPCOutput()
+  let server = RPCServer(
+    store: try CommandTestDatabase.makeStoreForRPC(),
+    verbose: false,
+    output: output,
+    invokeBridge: { action, params in
+      guard action == .setDisplayName else { return [:] }
+      let name = params["newName"] as? String ?? ""
+      await probe.invoke(name)
+      return name == "slow" ? try await client.invoke(action: action, timeout: 0) : [:]
+    }
+  )
+  let (lines, input) = makeRuntimeLines()
+  let run = Task { try await server.run(lines: lines) }
+
+  input.yield(renameRequest(id: "slow", name: "slow"))
+  await output.waitForOutputCount(1)
+  input.yield(renameRequest(id: "blocked", name: "blocked"))
+  await output.waitForOutputCount(2)
+  try FileManager.default.removeItem(atPath: claimPath)
+  input.yield(renameRequest(id: "after", name: "after"))
+  await output.waitForOutputCount(3)
+  input.finish()
+  try await run.value
+
+  #expect(await probe.snapshot().starts == ["slow", "after"])
+  let codes = output.errors.compactMap { ($0["error"] as? [String: Any])?["code"] as? Int }
+  #expect(codes == [-32001, -32004])
+  #expect(output.responses.contains { $0["id"] as? String == "after" })
+}
+
+@Test(.timeLimit(.minutes(1)))
 func rpcMayHaveCompletedDoesNotPoisonFollowingMutation() async throws {
   let firstGate = RuntimeGate()
   let probe = MutationProbe(gates: ["uncertain": firstGate])
