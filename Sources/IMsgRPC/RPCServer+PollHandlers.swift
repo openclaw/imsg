@@ -200,7 +200,6 @@ extension RPCServer {
     let optionID = matchedOption.id
     var bridgeParams: [String: Any] = [
       "chatGuid": chatGUID,
-      // Native votes associate to the bare poll GUID (strip a leading p:<part>/).
       "pollMessageGuid": barePollGuid(pollGUID),
       "optionIdentifier": optionID,
     ]

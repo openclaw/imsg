@@ -55,8 +55,8 @@ func rpcPollUnvoteRejectsUnselectedOption() async throws {
   #expect((error?["data"] as? String)?.contains("not currently selected") == true)
 }
 
-@Test
-func rpcPollVoteValidatesAndResolvesOption() async throws {
+@Test(arguments: ["p:0/poll-guid-6", "poll-guid-6"])
+func rpcPollVoteValidatesAndResolvesOption(pollReference: String) async throws {
   let store = try CommandTestDatabase.makeStoreForRPCWithPollVote()
   let output = TestRPCOutput()
   var capturedAction: BridgeAction?
@@ -74,7 +74,7 @@ func rpcPollVoteValidatesAndResolvesOption() async throws {
 
   let request =
     #"{"jsonrpc":"2.0","id":"vote","method":"poll.vote","params":{"chat_id":1,"#
-    + #""poll_guid":"p:0/poll-guid-6","option_id":"choice-no"}}"#
+    + #""poll_guid":"\#(pollReference)","option_id":"choice-no"}}"#
   await server.handleLineForTesting(request)
 
   #expect(capturedAction == .sendPollVote)
@@ -85,6 +85,7 @@ func rpcPollVoteValidatesAndResolvesOption() async throws {
   #expect(capturedParams["voterHandle"] == nil)
   let result = output.responses.first?["result"] as? [String: Any]
   #expect(result?["event"] as? String == "imessage.poll.voted")
+  #expect(result?["poll_guid"] as? String == "poll-guid-6")
   #expect(result?["option_text"] as? String == "No")
   #expect(result?["message_id"] as? String == "vote-guid")
 }

@@ -218,8 +218,6 @@ enum PollCommand {
 
     var params: [String: Any] = [
       "chatGuid": chat,
-      // Native votes associate to the BARE poll GUID; strip a leading
-      // `p:<part>/` reference so the bridge never sends the invalid form.
       "pollMessageGuid": barePollGuid(pollGuid),
       "optionIdentifier": resolved.id,
     ]
