@@ -46,8 +46,6 @@ extension MessageStore {
     }
   }
 
-  // Compare exact database stamps, rather than wall time: delayed iCloud updates
-  // can carry old timestamps, and several rows can share the same timestamp.
   func mutationStamps(chatID: Int64?) throws -> [Int64: MessageMutationStamp] {
     guard schema.hasDateEditedColumn || schema.hasDateRetractedColumn else { return [:] }
     let edited = schema.hasDateEditedColumn ? "m.date_edited" : "0"
