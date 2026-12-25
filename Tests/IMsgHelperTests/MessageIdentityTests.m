@@ -115,11 +115,34 @@ static IdentityParent *parent;
 - (void)sendMessage:(id)message reason:(NSInteger)reason { [self sendMessage:message]; }
 @end
 
+@interface TypingChat : IdentityChat
+@property(nonatomic, strong) NSString *typingGUID;
+@property BOOL ignoreClear;
+@property BOOL failSend;
+@property NSString *replacementGUID;
+@end
+@implementation TypingChat
+- (NSString *)guid { return @"iMessage;-;direct-test"; }
+- (BOOL)isGroupChat { return NO; }
+- (BOOL)localUserIsTyping { return self.typingGUID != nil; }
+- (void)setTypingGUID:(NSString *)guid {
+    if (guid || !self.ignoreClear) _typingGUID = guid;
+}
+- (void)sendMessage:(IdentityMessage *)message {
+    if (self.failSend) [NSException raise:@"SendFailure" format:@"synthetic send failure"];
+    message.guid = self.replacementGUID ?: self.typingGUID ?: message.guid;
+    self.typingGUID = nil;
+    [super sendMessage:message];
+}
+@end
+static TypingChat *directChat;
+
 @interface IdentityRegistry : NSObject
 @end
 @implementation IdentityRegistry
 + (id)sharedInstance { return [self new]; }
 - (id)existingChatWithGUID:(NSString *)guid {
+    if ([guid isEqual:directChat.guid]) return directChat;
     return [guid isEqual:@"iMessage;+;chat-test"] || [guid isEqual:@"any;+;group-test"]
         ? [IdentityChat new] : nil;
 }
@@ -131,6 +154,50 @@ static IdentityParent *parent;
 
 static void check(BOOL condition, NSString *message) {
     if (!condition) { fprintf(stderr, "FAIL: %s\n", message.UTF8String); failures++; }
+}
+
+static void testTrackedSendWhileTyping(void) {
+    directChat = [TypingChat new];
+    NSString *typing = NSUUID.UUID.UUIDString;
+    NSString *attempt = NSUUID.UUID.UUIDString;
+    NSDictionary *params = @{@"chatGuid": directChat.guid, @"message": @"tracked",
+                             @"clientMessageGuid": attempt};
+    directChat.typingGUID = typing;
+    dispatchedMessage = nil;
+    directChat.ignoreClear = YES;
+    NSDictionary *blocked = handleSendMessage(0, params);
+    check([blocked[@"delivery_disposition"] isEqual:@"not_started"] && !dispatchedMessage,
+          @"If the typing GUID cannot be cleared the attempt is neither sent nor reserved");
+
+    directChat.ignoreClear = NO;
+    NSDictionary *tracked = handleSendMessage(1, params);
+    check([((IdentityMessage *)dispatchedMessage).guid isEqual:attempt] &&
+          [tracked[@"messageGuid"] isEqual:attempt],
+          @"An active typing indicator cannot replace the tracked message GUID");
+    check([directChat.typingGUID isEqual:typing], @"The original indicator can still be cancelled");
+
+    dispatchedMessage = nil;
+    NSDictionary *duplicate = handleSendMessage(2, params);
+    check([duplicate[@"delivery_disposition"] isEqual:@"not_started"] && !dispatchedMessage &&
+          [directChat.typingGUID isEqual:typing], @"A repeat neither dispatches nor consumes the indicator");
+
+    NSDictionary *plain = handleSendMessage(3, @{@"chatGuid": directChat.guid, @"message": @"plain"});
+    check([plain[@"messageGuid"] isEqual:typing] && !directChat.typingGUID,
+          @"An untracked send still uses the typing indicator normally");
+
+    directChat.typingGUID = typing;
+    directChat.failSend = YES;
+    NSDictionary *failed = handleSendMessage(4, @{@"chatGuid": directChat.guid, @"message": @"fail",
+                                                 @"clientMessageGuid": NSUUID.UUID.UUIDString});
+    check(![failed[@"success"] boolValue] && [directChat.typingGUID isEqual:typing],
+          @"Dispatch exceptions restore the typing indicator");
+
+    directChat.failSend = NO;
+    directChat.replacementGUID = NSUUID.UUID.UUIDString;
+    NSDictionary *replaced = handleSendMessage(5, @{@"chatGuid": directChat.guid, @"message": @"rewrite",
+                                                   @"clientMessageGuid": NSUUID.UUID.UUIDString});
+    check([replaced[@"messageGuid"] isEqual:directChat.replacementGUID],
+          @"The helper reports the outgoing GUID even if dispatch changed it");
 }
 
 int main(void) {
@@ -260,6 +327,7 @@ int main(void) {
         });
         check([rejected[@"delivery_disposition"] isEqual:@"not_started"] && dispatchedMessage == nil,
               @"V2 preserves a tracked send's proven pre-dispatch rejection");
+        testTrackedSendWhileTyping();
         dispatchedMessage = nil;
         NSDictionary *mentioned = handleSendMessage(7, @{
             @"chatGuid": @"iMessage;+;chat-test", @"message": @"hi Ann and Ben 👋",

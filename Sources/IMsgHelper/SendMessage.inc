@@ -284,14 +284,41 @@ static NSDictionary *handleSendMessage(NSInteger requestId, NSDictionary *params
                             withObject:threadIdentifier];
         }
 
-        if (clientMessageGuid.length && !reserveTrackedMessageGuid(clientMessageGuid)) {
-            return errorResponseWithDisposition(
-                requestId,
-                @"clientMessageGuid is already reserved by another tracked send",
-                @"not_started");
+        BOOL deferred = gHasSendMessageReason && ddScan && !sendAt;
+        NSString *typingGUID = nil;
+        if (clientMessageGuid.length && !deferred && !threadIdentifier.length &&
+            [chat respondsToSelector:@selector(isGroupChat)] && ![chat isGroupChat] &&
+            readLocalUserIsTyping(chat)) {
+            typingGUID = safelyReadObjectSelector(chat, @selector(typingGUID));
+            if (![typingGUID isKindOfClass:NSString.class] || !typingGUID.length ||
+                ![chat respondsToSelector:@selector(setTypingGUID:)]) {
+                return errorResponseWithDisposition(requestId,
+                    @"Cannot preserve the message GUID while typing", @"not_started");
+            }
         }
 
-        if (gHasSendMessageReason && ddScan && !sendAt) {
+        @try {
+            if (typingGUID) {
+                chat.typingGUID = nil;
+                if (chat.typingGUID) {
+                    return errorResponseWithDisposition(requestId,
+                        @"Cannot clear the typing GUID for a tracked send", @"not_started");
+                }
+            }
+            if (clientMessageGuid.length && !reserveTrackedMessageGuid(clientMessageGuid)) {
+                return errorResponseWithDisposition(
+                    requestId,
+                    @"clientMessageGuid is already reserved by another tracked send",
+                    @"not_started");
+            }
+            if (!deferred) {
+                dispatchIMMessageInChat(chat, imMessage, threadIdentifier, parentItem);
+            }
+        } @finally {
+            if (typingGUID && !chat.typingGUID) chat.typingGUID = typingGUID;
+        }
+
+        if (deferred) {
             // Deferred-send path on macOS 13+: sleep 100ms, then call
             // `sendMessage:reason:` so the spam filter can run on the body.
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC),
@@ -307,13 +334,9 @@ static NSDictionary *handleSendMessage(NSInteger requestId, NSDictionary *params
                 [inv setArgument:&reason atIndex:3];
                 [inv invoke];
             });
-        } else {
-            dispatchIMMessageInChat(chat, imMessage, threadIdentifier, parentItem);
         }
 
-        NSString *guid = clientMessageGuid.length
-            ? clientMessageGuid
-            : outgoingMessageGuid(imMessage);
+        NSString *guid = outgoingMessageGuid(imMessage);
         NSMutableDictionary *response = [@{
             @"chatGuid": chatGuid,
             @"messageGuid": guid ?: @"",
