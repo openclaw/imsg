@@ -301,7 +301,6 @@ static NSDictionary *handleSendMessage(NSInteger requestId, NSDictionary *params
 
         BOOL deferred = gHasSendMessageReason && ddScan && !sendAt;
         NSString *typingGUID = nil;
-        BOOL dispatchStarted = NO;
         @try {
             if (clientMessageGuid.length && !deferred && !threadIdentifier.length &&
                 [chat respondsToSelector:@selector(isGroupChat)] && ![chat isGroupChat] &&
@@ -316,7 +315,6 @@ static NSDictionary *handleSendMessage(NSInteger requestId, NSDictionary *params
                     @"not_started");
             }
             if (!deferred) {
-                dispatchStarted = YES;
                 dispatchIMMessageInChat(chat, imMessage, threadIdentifier, parentItem);
             }
         } @finally {
@@ -324,7 +322,7 @@ static NSDictionary *handleSendMessage(NSInteger requestId, NSDictionary *params
                 @try {
                     if (!chat.typingGUID) chat.typingGUID = typingGUID;
                 } @catch (__unused NSException *exception) {
-                    if (dispatchStarted) @throw;
+                    debugLog(@"Could not restore the typing GUID for a tracked send");
                 }
             }
         }

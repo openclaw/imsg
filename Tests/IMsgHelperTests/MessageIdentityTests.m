@@ -218,11 +218,15 @@ static void testTrackedSendWhileTyping(void) {
     directChat.replacementGUID = nil;
     directChat.failRestore = YES;
     dispatchedMessage = nil;
-    NSDictionary *cleanup = handleSendMessage(6, @{@"chatGuid": directChat.guid, @"message": @"cleanup",
-                                                  @"clientMessageGuid": NSUUID.UUID.UUIDString});
-    check(dispatchedMessage && ![cleanup[@"success"] boolValue] &&
-          ![cleanup[@"delivery_disposition"] isEqual:@"not_started"],
-          @"A failed restore after dispatch cannot make the send safe to retry");
+    NSString *cleanupAttempt = NSUUID.UUID.UUIDString;
+    NSDictionary *cleanup = processV2Envelope(@{
+        @"id": @"restore-failure", @"action": @"send-message",
+        @"params": @{@"chatGuid": directChat.guid, @"message": @"cleanup",
+                     @"clientMessageGuid": cleanupAttempt}
+    });
+    check([((IdentityMessage *)dispatchedMessage).guid isEqual:cleanupAttempt] &&
+          !directChat.typingGUID && [cleanup[@"data"][@"messageGuid"] isEqual:cleanupAttempt],
+          @"A failed restore leaves the dispatched GUID available for RPC receipt verification");
 }
 
 static void testTrackedSendAfterTypingStops(void) {
