@@ -74,6 +74,14 @@ extension IMsgBridgeClientQueueTests {
     #expect(failure.disposition == .stillInFlight)
     #expect(FileManager.default.fileExists(atPath: claimPath))
     #expect(failure.isStillInFlight)
+    #expect(
+      failure
+        == DeliveryFailure(
+          disposition: failure.disposition,
+          transport: failure.transport,
+          operation: failure.operation,
+          detail: failure.detail
+        ))
 
     try FileManager.default.removeItem(atPath: claimPath)
     #expect(!failure.isStillInFlight)
