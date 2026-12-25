@@ -73,6 +73,11 @@ extension IMsgBridgeClientQueueTests {
 
     #expect(failure.disposition == .stillInFlight)
     #expect(FileManager.default.fileExists(atPath: claimPath))
+    #expect(failure.isStillInFlight)
+
+    try FileManager.default.removeItem(atPath: claimPath)
+    #expect(!failure.isStillInFlight)
+    #expect(!failure.retrySafe)
   }
 
   @Test
@@ -133,6 +138,7 @@ extension IMsgBridgeClientQueueTests {
     }
 
     #expect(failure.disposition == .stillInFlight)
+    #expect(failure.isStillInFlight)
   }
 
   @Test
@@ -237,6 +243,7 @@ extension IMsgBridgeClientQueueTests {
 
     #expect(failure.disposition == .stillInFlight)
     #expect(failure.transport == .bridgeLegacy)
+    #expect(failure.isStillInFlight)
   }
 
 }

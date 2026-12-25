@@ -28,6 +28,7 @@ public struct DeliveryFailure: Error, Sendable, Equatable, CustomStringConvertib
   public let transport: DeliveryTransport
   public let operation: String
   public let detail: String
+  var request: BridgeRequestPublication?
 
   public init(
     disposition: DeliveryDisposition,
@@ -42,6 +43,17 @@ public struct DeliveryFailure: Error, Sendable, Equatable, CustomStringConvertib
   }
 
   public var retrySafe: Bool { disposition == .notStarted }
+
+  /// Whether the operation can still execute now, rather than when the failure was reported.
+  ///
+  /// The v2 bridge removes its claim only after its handler returns or its owner exits.
+  /// Without a claim to check, a `stillInFlight` failure never clears.
+  public var isStillInFlight: Bool {
+    guard disposition == .stillInFlight else { return false }
+    guard let request else { return true }
+    return IMsgBridgeClient.shared.requestQueueState(
+      inboxDir: request.inboxDirectory, id: request.id) != .absent
+  }
 
   public var description: String {
     let retryGuidance =
@@ -73,7 +85,7 @@ enum BridgeRequestQueueState: Equatable {
   case absent
 }
 
-struct BridgeRequestPublication: Sendable {
+struct BridgeRequestPublication: Sendable, Equatable {
   let id: String
   let action: BridgeAction
   let inboxDirectory: String

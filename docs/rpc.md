@@ -162,14 +162,18 @@ mutations:
 - `still_in_flight` means the operation can continue after the response. The
   server poisons only the mutation lane: queued and future mutations receive
   `-32004`, while reads, watch subscriptions, and unsubscribe remain healthy.
+  The lane reopens on the first mutation after the bridge gives up its claim on
+  the operation, which happens when its handler returns or Messages exits.
 
 For `send.attachment` and `send.sticker`, helper refusals before dispatch return
 `-32603` with `disposition: "not_started"` and `retry_safe: true`. This includes
 missing files, unavailable send capabilities, and unresolved sticker targets.
 Failures after dispatch remain delivery-unknown and must not be retried automatically.
 
-The poison is intentionally process-local. Restart the `imsg rpc` child to
-clear it after independently resolving the uncertain operation. Notifications
+The poison is intentionally process-local. When the transport leaves no claim to
+check, as with the legacy bridge, or the claim never clears, restart the
+`imsg rpc` child after independently resolving the uncertain operation.
+Reopening the lane never makes the original request safe to retry. Notifications
 remain silent when rejected, as required by JSON-RPC.
 
 A `watch.subscribe` request already queued when EOF closes subscription

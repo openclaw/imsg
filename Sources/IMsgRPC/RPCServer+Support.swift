@@ -147,7 +147,7 @@ public struct RPCError: Error, @unchecked Sendable {
   static func mutationLaneBlocked(_ failure: DeliveryFailure) -> RPCError {
     var data = deliveryData(failure)
     data["detail"] =
-      "A prior \(failure.operation) remains in flight. Restart the RPC child before sending another mutation."
+      "A prior \(failure.operation) remains in flight. Try again after it finishes, or restart the RPC child."
     return RPCError(code: -32004, message: "Mutation lane blocked", structuredData: data)
   }
 
