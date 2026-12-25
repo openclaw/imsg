@@ -1,3 +1,18 @@
+static BOOL clearTypingGUIDForTrackedSend(IMChat *chat, NSString **savedGUID) {
+    @try {
+        if (![chat respondsToSelector:@selector(typingGUID)]) return !readLocalUserIsTyping(chat);
+        NSString *guid = chat.typingGUID;
+        if (!guid) return YES;
+        if (![guid isKindOfClass:NSString.class] || !guid.length ||
+            ![chat respondsToSelector:@selector(setTypingGUID:)]) return NO;
+        *savedGUID = guid;
+        chat.typingGUID = nil;
+        return chat.typingGUID == nil;
+    } @catch (__unused NSException *exception) {
+        return NO;
+    }
+}
+
 static NSDictionary *handleSendMessage(NSInteger requestId, NSDictionary *params) {
     id chatGuidValue = params[@"chatGuid"];
     id messageValue = params[@"message"];
@@ -286,24 +301,13 @@ static NSDictionary *handleSendMessage(NSInteger requestId, NSDictionary *params
 
         BOOL deferred = gHasSendMessageReason && ddScan && !sendAt;
         NSString *typingGUID = nil;
-        if (clientMessageGuid.length && !deferred && !threadIdentifier.length &&
-            [chat respondsToSelector:@selector(isGroupChat)] && ![chat isGroupChat] &&
-            readLocalUserIsTyping(chat)) {
-            typingGUID = safelyReadObjectSelector(chat, @selector(typingGUID));
-            if (![typingGUID isKindOfClass:NSString.class] || !typingGUID.length ||
-                ![chat respondsToSelector:@selector(setTypingGUID:)]) {
-                return errorResponseWithDisposition(requestId,
-                    @"Cannot preserve the message GUID while typing", @"not_started");
-            }
-        }
-
+        BOOL dispatchStarted = NO;
         @try {
-            if (typingGUID) {
-                chat.typingGUID = nil;
-                if (chat.typingGUID) {
-                    return errorResponseWithDisposition(requestId,
-                        @"Cannot clear the typing GUID for a tracked send", @"not_started");
-                }
+            if (clientMessageGuid.length && !deferred && !threadIdentifier.length &&
+                [chat respondsToSelector:@selector(isGroupChat)] && ![chat isGroupChat] &&
+                !clearTypingGUIDForTrackedSend(chat, &typingGUID)) {
+                return errorResponseWithDisposition(requestId,
+                    @"Message not sent. Try again after the typing indicator clears.", @"not_started");
             }
             if (clientMessageGuid.length && !reserveTrackedMessageGuid(clientMessageGuid)) {
                 return errorResponseWithDisposition(
@@ -312,10 +316,17 @@ static NSDictionary *handleSendMessage(NSInteger requestId, NSDictionary *params
                     @"not_started");
             }
             if (!deferred) {
+                dispatchStarted = YES;
                 dispatchIMMessageInChat(chat, imMessage, threadIdentifier, parentItem);
             }
         } @finally {
-            if (typingGUID && !chat.typingGUID) chat.typingGUID = typingGUID;
+            if (typingGUID) {
+                @try {
+                    if (!chat.typingGUID) chat.typingGUID = typingGUID;
+                } @catch (__unused NSException *exception) {
+                    if (dispatchStarted) @throw;
+                }
+            }
         }
 
         if (deferred) {
