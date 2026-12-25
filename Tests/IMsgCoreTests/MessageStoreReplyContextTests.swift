@@ -367,6 +367,44 @@ func multipleRepliesShareCachedParent() throws {
   #expect(replyB.replyToSender == "+123")
 }
 
+@Test(arguments: [false, true])
+func replyParentCacheReusesHitsAndMisses(missingHandleTable: Bool) throws {
+  let db = try ReplyContextTestDatabase.makeConnection()
+  let store = try MessageStore(connection: db, path: ":memory:")
+  var cache: ReplyParentCache = [:]
+  if missingHandleTable { try db.execute("ALTER TABLE handle RENAME TO saved_handle") }
+  let miss = store.enrichedReplyContext(
+    db, replyToGUID: nil, threadOriginatorGUID: "thread-parent", cache: &cache)
+  #expect(miss == nil)
+  if missingHandleTable { try db.execute("ALTER TABLE saved_handle RENAME TO handle") }
+
+  let now = Date()
+  try ReplyContextTestDatabase.insertMessage(
+    db, rowID: 1, handleID: 1, text: "Thread parent", guid: "thread-parent", date: now)
+  try ReplyContextTestDatabase.insertMessage(
+    db, rowID: 2, handleID: 2, text: "Fallback", guid: "reply-parent", date: now)
+
+  var parentReads = 0
+  db.trace { sql in
+    if sql.contains("WHERE m.guid =") { parentReads += 1 }
+  }
+  defer { db.trace(nil) }
+  for _ in 0..<2 {
+    let fallback = store.enrichedReplyContext(
+      db, replyToGUID: "reply-parent", threadOriginatorGUID: "thread-parent", cache: &cache)
+    #expect(fallback?.text == "Fallback")
+    #expect(fallback?.sender == "+456")
+  }
+  #expect(parentReads == 1)
+
+  var freshCache: ReplyParentCache = [:]
+  let parent = store.enrichedReplyContext(
+    db, replyToGUID: "reply-parent", threadOriginatorGUID: "thread-parent", cache: &freshCache)
+  #expect(parent?.text == "Thread parent")
+  #expect(parent?.sender == "+123")
+  #expect(parentReads == 2)
+}
+
 @Test
 func nonReplyMessagesLeaveContextNil() throws {
   let db = try ReplyContextTestDatabase.makeConnection()
