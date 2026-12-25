@@ -28,9 +28,6 @@ public enum MessagesLauncherError: Error, CustomStringConvertible {
         + "Refusing to inject into Messages.app. "
         + "Details: \(details)"
     case .socketTimeout:
-      // Resolved rather than stored: the case stays payload-free so external
-      // `.socketTimeout` construction keeps compiling, and `waitForReady` is
-      // only ever called with this same resolved value.
       let seconds = LaunchReadinessTimeout.resolve()
       return
         "Messages.app did not report the bridge ready within "
