@@ -646,6 +646,14 @@ lost, query `message.send_status` with the original UUID; a missing receipt is
 not permission to resend. The UUID is a correlation marker, not authorization to read or mutate
 a message.
 
+An immediate, unthreaded tracked text in a direct chat can be refused even when
+`send.tracked` is advertised. If the helper cannot protect the attempt UUID
+from a typing indicator, it stops before reserving the UUID. The RPC returns
+`not_started` with `retry_safe: true`. For this refusal, try again with the
+same UUID after the indicator clears. If the send returns normally but restoring
+the indicator fails, the RPC still requires the exact receipt. Never retry an
+uncertain send.
+
 Direct `to` sends and explicit `chat_identifier` / `chat_guid` targets remain
 usable while the database is down. In that state `send` skips history-based
 service inference, direct-chat lookup, and post-send row verification, then

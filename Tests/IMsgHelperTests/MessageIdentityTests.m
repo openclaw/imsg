@@ -115,11 +115,48 @@ static IdentityParent *parent;
 - (void)sendMessage:(id)message reason:(NSInteger)reason { [self sendMessage:message]; }
 @end
 
+@interface TypingChat : IdentityChat
+@property(nonatomic, strong) NSString *typingGUID;
+@property BOOL localUserIsTyping;
+@property SEL missingSelector;
+@property BOOL ignoreClear;
+@property BOOL failClearReadback;
+@property BOOL failRestore;
+@property BOOL failSend;
+@property NSString *replacementGUID;
+@end
+@implementation TypingChat
+@synthesize typingGUID = _typingGUID;
+- (NSString *)guid { return @"iMessage;-;direct-test"; }
+- (BOOL)isGroupChat { return NO; }
+- (BOOL)respondsToSelector:(SEL)selector {
+    return selector != self.missingSelector && [super respondsToSelector:selector];
+}
+- (NSString *)typingGUID {
+    if (self.failClearReadback && !_typingGUID) {
+        [NSException raise:@"ReadFailure" format:@"synthetic typing GUID read failure"];
+    }
+    return _typingGUID;
+}
+- (void)setTypingGUID:(NSString *)guid {
+    if (guid && self.failRestore) [NSException raise:@"RestoreFailure" format:@"synthetic restore failure"];
+    if (guid || !self.ignoreClear) _typingGUID = guid;
+}
+- (void)sendMessage:(IdentityMessage *)message {
+    if (self.failSend) [NSException raise:@"SendFailure" format:@"synthetic send failure"];
+    message.guid = self.replacementGUID ?: self.typingGUID ?: message.guid;
+    self.typingGUID = nil;
+    [super sendMessage:message];
+}
+@end
+static TypingChat *directChat;
+
 @interface IdentityRegistry : NSObject
 @end
 @implementation IdentityRegistry
 + (id)sharedInstance { return [self new]; }
 - (id)existingChatWithGUID:(NSString *)guid {
+    if ([guid isEqual:directChat.guid]) return directChat;
     return [guid isEqual:@"iMessage;+;chat-test"] || [guid isEqual:@"any;+;group-test"]
         ? [IdentityChat new] : nil;
 }
@@ -131,6 +168,121 @@ static IdentityParent *parent;
 
 static void check(BOOL condition, NSString *message) {
     if (!condition) { fprintf(stderr, "FAIL: %s\n", message.UTF8String); failures++; }
+}
+
+static void testTrackedSendWhileTyping(void) {
+    directChat = [TypingChat new];
+    NSString *typing = NSUUID.UUID.UUIDString;
+    NSString *attempt = NSUUID.UUID.UUIDString;
+    NSDictionary *params = @{@"chatGuid": directChat.guid, @"message": @"tracked",
+                             @"clientMessageGuid": attempt};
+    directChat.localUserIsTyping = YES;
+    directChat.typingGUID = typing;
+    dispatchedMessage = nil;
+    directChat.ignoreClear = YES;
+    NSDictionary *blocked = handleSendMessage(0, params);
+    check([blocked[@"delivery_disposition"] isEqual:@"not_started"] && !dispatchedMessage &&
+          [blocked[@"error"] containsString:@"after the typing indicator clears"],
+          @"If the typing GUID cannot be cleared the attempt is neither sent nor reserved");
+
+    directChat.ignoreClear = NO;
+    NSDictionary *tracked = handleSendMessage(1, params);
+    check([((IdentityMessage *)dispatchedMessage).guid isEqual:attempt] &&
+          [tracked[@"messageGuid"] isEqual:attempt],
+          @"An active typing indicator cannot replace the tracked message GUID");
+    check([directChat.typingGUID isEqual:typing], @"The original indicator can still be cancelled");
+
+    dispatchedMessage = nil;
+    NSDictionary *duplicate = handleSendMessage(2, params);
+    check([duplicate[@"delivery_disposition"] isEqual:@"not_started"] && !dispatchedMessage &&
+          [directChat.typingGUID isEqual:typing], @"A repeat neither dispatches nor consumes the indicator");
+
+    NSDictionary *plain = handleSendMessage(3, @{@"chatGuid": directChat.guid, @"message": @"plain"});
+    check([plain[@"messageGuid"] isEqual:typing] && !directChat.typingGUID,
+          @"An untracked send still uses the typing indicator normally");
+
+    directChat.typingGUID = typing;
+    directChat.failSend = YES;
+    NSDictionary *failed = handleSendMessage(4, @{@"chatGuid": directChat.guid, @"message": @"fail",
+                                                 @"clientMessageGuid": NSUUID.UUID.UUIDString});
+    check(![failed[@"success"] boolValue] && ![failed[@"delivery_disposition"] isEqual:@"not_started"] &&
+          [directChat.typingGUID isEqual:typing], @"Dispatch exceptions restore the indicator and remain uncertain");
+
+    directChat.failSend = NO;
+    directChat.replacementGUID = NSUUID.UUID.UUIDString;
+    NSDictionary *replaced = handleSendMessage(5, @{@"chatGuid": directChat.guid, @"message": @"rewrite",
+                                                   @"clientMessageGuid": NSUUID.UUID.UUIDString});
+    check([replaced[@"messageGuid"] isEqual:directChat.replacementGUID],
+          @"The helper reports the outgoing GUID even if dispatch changed it");
+
+    directChat.replacementGUID = nil;
+    directChat.failRestore = YES;
+    dispatchedMessage = nil;
+    NSString *cleanupAttempt = NSUUID.UUID.UUIDString;
+    NSDictionary *cleanup = processV2Envelope(@{
+        @"id": @"restore-failure", @"action": @"send-message",
+        @"params": @{@"chatGuid": directChat.guid, @"message": @"cleanup",
+                     @"clientMessageGuid": cleanupAttempt}
+    });
+    check([((IdentityMessage *)dispatchedMessage).guid isEqual:cleanupAttempt] &&
+          !directChat.typingGUID && [cleanup[@"data"][@"messageGuid"] isEqual:cleanupAttempt],
+          @"A failed restore leaves the dispatched GUID available for RPC receipt verification");
+}
+
+static void testTrackedSendAfterTypingStops(void) {
+    directChat = [TypingChat new];
+    NSString *typing = NSUUID.UUID.UUIDString;
+    directChat.typingGUID = typing;
+    directChat.localUserIsTyping = NO;
+    NSString *attempt = NSUUID.UUID.UUIDString;
+    NSDictionary *params = @{@"chatGuid": directChat.guid, @"message": @"after stop",
+                             @"clientMessageGuid": attempt};
+    dispatchedMessage = nil;
+    NSDictionary *result = handleSendMessage(1, params);
+    check([((IdentityMessage *)dispatchedMessage).guid isEqual:attempt] &&
+          [result[@"messageGuid"] isEqual:attempt] && [directChat.typingGUID isEqual:typing],
+          @"A retained typing GUID cannot replace the attempt even when the typing flag is off");
+}
+
+static void testTrackedSendWithLimitedTypingAccess(void) {
+    directChat = [TypingChat new];
+    directChat.localUserIsTyping = YES;
+    directChat.typingGUID = NSUUID.UUID.UUIDString;
+    NSString *attempt = NSUUID.UUID.UUIDString;
+    NSDictionary *params = @{@"chatGuid": directChat.guid, @"message": @"tracked",
+                             @"clientMessageGuid": attempt};
+    dispatchedMessage = nil;
+    directChat.missingSelector = @selector(typingGUID);
+    NSDictionary *unreadable = handleSendMessage(1, params);
+    check([unreadable[@"delivery_disposition"] isEqual:@"not_started"] && !dispatchedMessage,
+          @"Active typing with an unavailable getter blocks dispatch");
+
+    directChat.missingSelector = @selector(setTypingGUID:);
+    NSDictionary *readOnly = handleSendMessage(2, params);
+    check([readOnly[@"delivery_disposition"] isEqual:@"not_started"] && !dispatchedMessage,
+          @"A retained typing GUID requires a working setter");
+
+    directChat.missingSelector = NULL;
+    directChat.failClearReadback = YES;
+    NSDictionary *unverified = handleSendMessage(3, params);
+    check([unverified[@"delivery_disposition"] isEqual:@"not_started"] && !dispatchedMessage,
+          @"A throwing getter during verification and cleanup cannot turn a refusal into an uncertain send");
+
+    directChat.failClearReadback = NO;
+    directChat.missingSelector = @selector(setTypingGUID:);
+    directChat.typingGUID = nil;
+    NSDictionary *absent = handleSendMessage(4, params);
+    check([absent[@"messageGuid"] isEqual:attempt] && dispatchedMessage,
+          @"A confirmed absent typing GUID needs no setter even if the typing flag is on");
+
+    directChat.missingSelector = @selector(typingGUID);
+    directChat.localUserIsTyping = NO;
+    dispatchedMessage = nil;
+    NSString *idleAttempt = NSUUID.UUID.UUIDString;
+    NSDictionary *idle = handleSendMessage(5, @{@"chatGuid": directChat.guid, @"message": @"idle",
+                                               @"clientMessageGuid": idleAttempt});
+    check([idle[@"messageGuid"] isEqual:idleAttempt] && dispatchedMessage,
+          @"An idle chat without typing GUID accessors keeps its existing send path");
 }
 
 int main(void) {
@@ -260,6 +412,9 @@ int main(void) {
         });
         check([rejected[@"delivery_disposition"] isEqual:@"not_started"] && dispatchedMessage == nil,
               @"V2 preserves a tracked send's proven pre-dispatch rejection");
+        testTrackedSendWhileTyping();
+        testTrackedSendAfterTypingStops();
+        testTrackedSendWithLimitedTypingAccess();
         dispatchedMessage = nil;
         NSDictionary *mentioned = handleSendMessage(7, @{
             @"chatGuid": @"iMessage;+;chat-test", @"message": @"hi Ann and Ben 👋",

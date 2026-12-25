@@ -104,6 +104,7 @@ static NSDictionary *handleCheckIMessageAvailability(NSInteger requestId, NSDict
 @end
 
 @interface IMChat : NSObject
+@property(nonatomic, strong) NSString *typingGUID;
 - (void)setLocalUserIsTyping:(BOOL)typing;
 - (void)markAllMessagesAsRead;
 - (NSArray *)participants;
