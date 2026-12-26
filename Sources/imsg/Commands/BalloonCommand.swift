@@ -41,6 +41,9 @@ enum BalloonCommand {
           .make(
             label: "replace", names: [.long("replace")],
             help: "guid of the balloon to update in place (needs --session)"),
+          .make(
+            label: "appIcon", names: [.long("app-icon")],
+            help: "JPEG or PNG file for the app icon (16 KB and 1024x1024 at most)"),
         ]
       )
     ),
@@ -81,7 +84,10 @@ enum BalloonCommand {
         values.option("subcaption"), name: "--subcaption"),
       sessionID: try ExtensionBalloonRequest.optional(values.option("session"), name: "--session"),
       replaceGUID: try ExtensionBalloonRequest.optional(
-        values.option("replace"), name: "--replace")
+        values.option("replace"), name: "--replace"),
+      appIcon: try ExtensionBalloonRequest.optional(
+        values.option("appIcon"), name: "--app-icon"
+      ).map(ExtensionBalloonRequest.loadAppIcon)
     )
     try request.validate()
 

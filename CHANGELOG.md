@@ -4,6 +4,8 @@
 
 - Keep names and attachment labels on one line and show control characters as printable codes. Message bodies retain tabs and line breaks, and decoded JSON values stay the same.
 
+- Add an app icon to a third-party iMessage app balloon with `send-balloon --app-icon <file>` or `app_icon` in `send.balloon`. It takes a JPEG or PNG of at most 16 KB and 1024×1024 pixels.
+
 ## 0.22.3 - 2026-12-22
 
 **Highlights:** `history` and `watch` showed everyone’s messages when `--participants` was empty (since 0.1.0) or lacked a value (since 0.2.0). Since 0.5.0, `typing --duration ""` started an indicator without a time limit. Both now fail before the command runs.

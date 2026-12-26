@@ -10,7 +10,7 @@ extension RPCServer {
         RPCParameterKeys.chatTarget,
         [
           "balloon_id", "url", "app_name", "summary", "caption", "subcaption", "session_id",
-          "replace_guid",
+          "replace_guid", "app_icon",
         ])
     )
     func required(_ key: String) throws -> String {
@@ -30,7 +30,8 @@ extension RPCServer {
         caption: try optional("caption"),
         subcaption: try optional("subcaption"),
         sessionID: try optional("session_id"),
-        replaceGUID: try optional("replace_guid")
+        replaceGUID: try optional("replace_guid"),
+        appIcon: try optional("app_icon").map(ExtensionBalloonRequest.loadAppIcon)
       )
       try request.validate()
       let chatGUID = try await resolveChatGUIDParam(params)

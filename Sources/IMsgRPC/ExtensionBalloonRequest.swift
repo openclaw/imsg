@@ -12,9 +12,11 @@ package struct ExtensionBalloonRequest {
   package var subcaption: String?
   package var sessionID: String?
   package var replaceGUID: String?
+  package var appIcon: Data?
 
   package enum ValidationError: Error, CustomStringConvertible, Equatable {
     case balloonID, url, urlAndURLFile, sessionID, replaceNeedsSession
+    case appIconFile, appIconSize, appIconImage
     case blank(String)
 
     package var description: String {
@@ -26,6 +28,12 @@ package struct ExtensionBalloonRequest {
       case .urlAndURLFile: return "pass --url or --url-file, not both"
       case .sessionID: return "session must be a UUID"
       case .replaceNeedsSession: return "replace needs the session the balloon was sent with"
+      case .appIconFile: return "app icon must be a readable file"
+      case .appIconSize:
+        return "app icon must be 1...\(ExtensionBalloonRequest.maximumAppIconBytes) bytes"
+      case .appIconImage:
+        let side = ExtensionBalloonRequest.maximumAppIconDimension
+        return "app icon must be a JPEG or PNG image of at most \(side)x\(side) pixels"
       case .blank(let name): return "\(name) must not be blank"
       }
     }
@@ -34,7 +42,7 @@ package struct ExtensionBalloonRequest {
   package init(
     balloonID: String, url: String, appName: String, summary: String,
     caption: String? = nil, subcaption: String? = nil, sessionID: String? = nil,
-    replaceGUID: String? = nil
+    replaceGUID: String? = nil, appIcon: Data? = nil
   ) {
     self.balloonID = balloonID
     self.url = url
@@ -44,6 +52,7 @@ package struct ExtensionBalloonRequest {
     self.subcaption = subcaption
     self.sessionID = sessionID
     self.replaceGUID = replaceGUID
+    self.appIcon = appIcon
   }
 
   package static func isThirdPartyBalloonID(_ value: String) -> Bool {
@@ -82,6 +91,7 @@ package struct ExtensionBalloonRequest {
     if let subcaption { params["subcaption"] = subcaption }
     if let sessionID { params["sessionIdentifier"] = sessionID }
     if let replaceGUID { params["replaceMessageGuid"] = replaceGUID }
+    if let appIcon { params["appIcon"] = appIcon.base64EncodedString() }
     return params
   }
 }

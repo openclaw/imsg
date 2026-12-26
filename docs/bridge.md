@@ -176,7 +176,9 @@ The extension reads `--url` (`data:` or `https:`) from `MSMessage.url`. Recipien
 
 To update the balloon in place, send again with the `--session` printed by the first send and `--replace <guid>`; Messages collapses the update into the original bubble. The replaced balloon must be in the chat, sent by you, and from the same extension. The session is not checked, so a wrong `--session` can leave a stray bubble.
 
-Apple's system extensions and `com.apple.` bundles are refused, but imsg cannot check that you own the extension: this can deliver a URL to any third-party extension the recipient has installed, and the app name, caption and summary can imitate any app. Sending requires `selectors.extensionBalloonMessage`.
+`--app-icon <file>` adds an app icon to the balloon's payload, as Messages does for balloons sent from an iPhone. It takes a JPEG or PNG of at most 16 KB and 1024×1024 pixels; anything else is refused before sending. An update has its own payload, so pass the icon again with `--replace`.
+
+Apple's system extensions and `com.apple.` bundles are refused, but imsg cannot check that you own the extension: this can deliver a URL to any third-party extension the recipient has installed, and the app name, icon, caption and summary can imitate any app. Sending requires `selectors.extensionBalloonMessage`.
 
 ## Message and chat mutation
 

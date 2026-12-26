@@ -896,6 +896,7 @@ Apple's system team (`0000000000`) and `com.apple.` bundles are refused; use
 | `caption`, `subcaption` | Optional template text. `caption` defaults to `summary`. |
 | `session_id` | Optional session UUID. A new one is made when omitted. |
 | `replace_guid` | Optional GUID of an earlier balloon to update in place. Needs the `session_id` it was sent with; the update collapses into the original bubble. |
+| `app_icon` | Optional path to a JPEG or PNG on the machine running imsg, at most 16 KB and 1024×1024 pixels. Its bytes go in the payload as the app icon. Pass it again on updates. |
 
 Request:
 
@@ -922,7 +923,7 @@ owns the extension, so this can deliver a `url` to any third-party extension
 installed on the recipient's device. Extensions should treat `url` as
 untrusted input. `app_name`, `caption` and `summary` (which is also
 the notification text) are free text, so they can imitate any app, Apple's
-included; refusing Apple's bundles does not prevent that.
+included, and so can `app_icon`; refusing Apple's bundles does not prevent that.
 
 Use exactly one of `chat_id`, `chat_identifier`, or `chat_guid`. Unknown
 parameters fail with invalid params. Status advertises the method when the

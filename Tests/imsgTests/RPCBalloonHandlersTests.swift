@@ -60,6 +60,36 @@ func rpcSendBalloonMapsParamsAndShapesResult() async throws {
 }
 
 @Test
+func rpcSendBalloonSendsAppIconBytes() async throws {
+  let icon = try BalloonIconFixture.image()
+  var captured: [String: Any] = [:]
+  let output = TestRPCOutput()
+  let server = try makeServer(output) { _, params in
+    captured = params
+    return [:]
+  }
+  try await BalloonIconFixture.withFile(icon) { file in
+    await server.handleLineForTesting(
+      request(#""chat_id":1,\#(required),"app_icon":"\#(file.path)""#))
+  }
+  #expect(output.errors.isEmpty)
+  #expect(captured["appIcon"] as? String == icon.base64EncodedString())
+}
+
+@Test
+func rpcSendBalloonRefusesNonImageAppIcon() async throws {
+  let output = TestRPCOutput()
+  let server = try makeServer(output)
+  try await BalloonIconFixture.withFile(Data("not an image".utf8)) { file in
+    await server.handleLineForTesting(
+      request(#""chat_id":1,\#(required),"app_icon":"\#(file.path)""#))
+  }
+  let error = try #require(output.errors.first?["error"] as? [String: Any])
+  #expect(error["code"] as? Int == -32602)
+  #expect((error["data"] as? String)?.contains("JPEG or PNG image") == true)
+}
+
+@Test
 func rpcSendBalloonOmitsEmptyGUID() async throws {
   let output = TestRPCOutput()
   let server = try makeServer(output) { _, _ in ["messageGuid": ""] }
@@ -85,6 +115,12 @@ func rpcSendBalloonOmitsEmptyGUID() async throws {
     "url is required"
   ),
   (#""chat_id":1,\#(required),"sessionId":"x""#, "sessionId"),
+  (#""chat_id":1,\#(required),"app_icon":" ""#, "app_icon must not be blank"),
+  (#""chat_id":1,\#(required),"app_icon":1"#, "app_icon"),
+  (
+    #""chat_id":1,\#(required),"app_icon":"/nonexistent/icon.jpg""#,
+    "app icon must be a readable file"
+  ),
   (#""chat_id":1,\#(required),"image":"/tmp/a.png""#, "image"),
 ])
 func rpcSendBalloonRefusesBeforeBridge(params: String, message: String) async throws {

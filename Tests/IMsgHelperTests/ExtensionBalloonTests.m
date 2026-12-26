@@ -97,7 +97,7 @@ static void testEnvelope(void) {
     NSURL *url = [NSURL URLWithString:@"data:;base64,eyJ2IjoxfQ=="];
     NSUUID *session = [NSUUID UUID];
     NSDictionary *env = unarchive(archiveExtensionBalloonEnvelope(
-        url, session, @"Example", @"Approve?", nil, @"2 flights", NULL));
+        url, session, @"Example", @"Approve?", nil, @"2 flights", nil, NULL));
     NSSet *expected = [NSSet setWithArray:@[@"URL", @"sessionIdentifier", @"an", @"userInfo",
                                             @"ldtext", @"layoutClass", @"liveLayoutInfo"]];
     check([[NSSet setWithArray:env.allKeys] isEqualToSet:expected], @"envelope keys");
@@ -111,7 +111,7 @@ static void testEnvelope(void) {
     check([live[@"layoutClass"] isEqualToString:@"MSMessageLiveLayout"], @"live layout info");
 
     NSDictionary *plain = unarchive(archiveExtensionBalloonEnvelope(
-        url, session, @"Example", @"Approve?", @"Ready", nil, NULL));
+        url, session, @"Example", @"Approve?", @"Ready", nil, nil, NULL));
     check([plain[@"userInfo"][@"caption"] isEqualToString:@"Ready"], @"explicit caption kept");
     NSDictionary *expectedUserInfo = @{
         @"caption": @"Ready",
@@ -122,6 +122,86 @@ static void testEnvelope(void) {
         @"image-subtitle": @"",
     };
     check([plain[@"userInfo"] isEqual:expectedUserInfo], @"unused template entries are present and empty");
+}
+
+static NSData *iconImage(NSBitmapImageFileType type, NSInteger width, NSInteger height) {
+    NSBitmapImageRep *rep =
+        [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL
+                                                pixelsWide:width
+                                                pixelsHigh:height
+                                             bitsPerSample:8
+                                           samplesPerPixel:3
+                                                  hasAlpha:NO
+                                                  isPlanar:NO
+                                            colorSpaceName:NSDeviceRGBColorSpace
+                                               bytesPerRow:0
+                                              bitsPerPixel:0];
+    memset(rep.bitmapData, 0x80, (size_t)(rep.bytesPerRow * height));
+    return [rep representationUsingType:type properties:@{}];
+}
+
+static NSString *encodedIcon(NSData *data, NSUInteger length) {
+    NSMutableData *padded = [data mutableCopy];
+    if (length) padded.length = length;
+    return [padded base64EncodedStringWithOptions:0];
+}
+
+static NSSet<NSString *> *archivedClassNames(NSData *archive) {
+    NSDictionary *plist = [NSPropertyListSerialization propertyListWithData:archive
+                                                                    options:0
+                                                                     format:NULL
+                                                                      error:NULL];
+    NSMutableSet *names = [NSMutableSet set];
+    for (id object in plist[@"$objects"]) {
+        if ([object isKindOfClass:[NSDictionary class]] && object[@"$classname"]) {
+            [names addObject:object[@"$classname"]];
+        }
+    }
+    return names;
+}
+
+static void testEnvelopeAppIcon(void) {
+    NSURL *url = [NSURL URLWithString:@"data:;base64,eyJ2IjoxfQ=="];
+    NSUUID *session = [NSUUID UUID];
+    NSData *icon = extensionBalloonAppIcon(encodedIcon(iconImage(NSBitmapImageFileTypeJPEG, 60, 60), 0));
+    NSData *plainArchive = archiveExtensionBalloonEnvelope(
+        url, session, @"Example", @"Approve?", nil, nil, nil, NULL);
+    NSData *iconArchive = archiveExtensionBalloonEnvelope(
+        url, session, @"Example", @"Approve?", nil, nil, icon, NULL);
+    NSDictionary *plain = unarchive(plainArchive);
+    NSMutableDictionary *rest = [unarchive(iconArchive) mutableCopy];
+
+    check(icon.length && [rest[@"ai"] isEqualToData:icon], @"app icon bytes are archived under ai");
+    check(plain && !plain[@"ai"], @"no ai key without an app icon");
+    [rest removeObjectForKey:@"ai"];
+    check([rest isEqualToDictionary:plain], @"app icon changes nothing else in the envelope");
+    check([archivedClassNames(iconArchive) isEqualToSet:archivedClassNames(plainArchive)],
+          @"app icon keeps the archived container classes");
+}
+
+static void testAppIconValidation(void) {
+    NSData *jpeg = iconImage(NSBitmapImageFileTypeJPEG, 60, 60);
+    NSData *png = iconImage(NSBitmapImageFileTypePNG, 60, 60);
+    check([extensionBalloonAppIcon(encodedIcon(jpeg, 0)) isEqualToData:jpeg], @"JPEG icon accepted");
+    check([extensionBalloonAppIcon(encodedIcon(png, 0)) isEqualToData:png], @"PNG icon accepted");
+    check(extensionBalloonAppIcon(encodedIcon(jpeg, 16 * 1024)) != nil, @"16 KB icon accepted");
+    check(extensionBalloonAppIcon(encodedIcon(iconImage(NSBitmapImageFileTypePNG, 1024, 1), 0)) != nil,
+          @"1024-pixel icon accepted");
+    NSDictionary<NSString *, id> *refused = @{
+        @"over 16 KB": encodedIcon(jpeg, 16 * 1024 + 1),
+        @"too wide": encodedIcon(iconImage(NSBitmapImageFileTypePNG, 1025, 1), 0),
+        @"too tall": encodedIcon(iconImage(NSBitmapImageFileTypePNG, 1, 1025), 0),
+        @"TIFF": encodedIcon(iconImage(NSBitmapImageFileTypeTIFF, 8, 8), 0),
+        @"text": encodedIcon([@"not an image" dataUsingEncoding:NSUTF8StringEncoding], 0),
+        @"invalid base64": @"***",
+        @"empty": @"",
+        @"not a string": @1,
+        @"null": [NSNull null],
+    };
+    for (NSString *name in refused) {
+        check(!extensionBalloonAppIcon(refused[name]),
+              [NSString stringWithFormat:@"icon refused: %@", name]);
+    }
 }
 
 static void expectError(NSDictionary *params, NSString *error, NSString *name) {
@@ -157,6 +237,13 @@ static void testRefusals(void) {
                 @"URL with invalid characters refused, not re-encoded");
     expectError(with(@{@"chatGuid": @" "}), @"Missing chatGuid", @"blank chat refused");
     expectError(with(@{@"url": @""}), @"Missing or invalid url", @"empty url refused");
+    expectError(with(@{@"appIcon": encodedIcon(iconImage(NSBitmapImageFileTypeJPEG, 60, 60), 0)}),
+                @"Balloon IMMessage initializer unavailable on this macOS",
+                @"control: a valid app icon passes every refusal");
+    expectError(with(@{@"appIcon": @"bm90IGFuIGltYWdl"}),
+                @"appIcon must be a small JPEG or PNG image", @"non-image app icon refused");
+    expectError(with(@{@"appIcon": [NSNull null]}),
+                @"appIcon must be a small JPEG or PNG image", @"null app icon refused, not dropped");
 }
 
 static void testReplaceTarget(void) {
@@ -205,6 +292,8 @@ int main(void) {
     @autoreleasepool {
         testBalloonIDs();
         testEnvelope();
+        testEnvelopeAppIcon();
+        testAppIconValidation();
         testRefusals();
         testReplaceTarget();
     }
