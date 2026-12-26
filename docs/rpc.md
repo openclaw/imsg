@@ -896,7 +896,7 @@ Apple's system team (`0000000000`) and `com.apple.` bundles are refused; use
 | `caption`, `subcaption` | Optional template text. `caption` defaults to `summary`. |
 | `session_id` | Optional session UUID. A new one is made when omitted. |
 | `replace_guid` | Optional GUID of an earlier balloon to update in place. Needs the `session_id` it was sent with; the update collapses into the original bubble. |
-| `app_icon` | Optional path to a JPEG or PNG on the machine running imsg, at most 16 KB and 1024×1024 pixels. Its bytes go in the payload as the app icon. Pass it again on updates. |
+| `app_icon` | Optional path to a JPEG or PNG on the machine running imsg, at most 16 KB and 1024×1024 pixels. Its bytes go in the payload as the app icon. Use a 4:3 image, such as 120×90; a square one gets black bars at the sides on a Mac. Pass it again on updates. |
 
 Request:
 

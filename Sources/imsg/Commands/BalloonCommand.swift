@@ -43,7 +43,7 @@ enum BalloonCommand {
             help: "guid of the balloon to update in place (needs --session)"),
           .make(
             label: "appIcon", names: [.long("app-icon")],
-            help: "JPEG or PNG file for the app icon (16 KB and 1024x1024 at most)"),
+            help: "4:3 JPEG or PNG file for the app icon (16 KB and 1024x1024 at most)"),
         ]
       )
     ),
