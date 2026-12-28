@@ -4,7 +4,7 @@ struct MessageMutationTracker {
   private struct Sweep {
     let databaseVersion: MessageDatabaseVersion
     let recordsBaseline: Bool
-    var end: Int64
+    var rowIDs: ClosedRange<Int64>
   }
 
   private let store: MessageStore
@@ -30,10 +30,10 @@ struct MessageMutationTracker {
   mutating func recordBaseline() throws {
     startedAt = Date()
     let version = try store.mutationDatabaseVersion()
-    let window = try store.mutationWindow(chatID: chatID, rowLimit: windowSize)
+    let window = try store.newestMutationWindow(chatID: chatID, rowLimit: windowSize)
     stamps = window.stamps
     sweep = window.olderRowsEnd.map {
-      Sweep(databaseVersion: version, recordsBaseline: true, end: $0)
+      Sweep(databaseVersion: version, recordsBaseline: true, rowIDs: .min...$0)
     }
   }
 
@@ -44,13 +44,13 @@ struct MessageMutationTracker {
   mutating func checkNewestRows(through cursor: Int64, report: (Message) -> Bool) throws -> Bool {
     let version = try store.mutationDatabaseVersion()
     guard version != checkedVersion else { return true }
-    let window = try store.mutationWindow(chatID: chatID, rowLimit: windowSize)
-    if let sweep, sweep.recordsBaseline { recordEarlierEdits(in: window, through: sweep.end) }
+    let window = try store.newestMutationWindow(chatID: chatID, rowLimit: windowSize)
+    if let sweep, sweep.recordsBaseline { recordEarlierEdits(in: window, within: sweep.rowIDs) }
     guard try check(window, through: cursor, report: report) else { return false }
     checkedVersion = version
     if sweep == nil, sweptVersion != version {
       sweep = window.olderRowsEnd.map {
-        Sweep(databaseVersion: version, recordsBaseline: false, end: $0)
+        Sweep(databaseVersion: version, recordsBaseline: false, rowIDs: .min...$0)
       }
       if sweep == nil { sweptVersion = version }
     }
@@ -59,12 +59,12 @@ struct MessageMutationTracker {
 
   mutating func checkOlderRows(through cursor: Int64, report: (Message) -> Bool) throws {
     guard let current = sweep else { return }
-    let window = try store.mutationWindow(
-      chatID: chatID, through: current.end, rowLimit: windowSize)
-    if current.recordsBaseline { recordEarlierEdits(in: window, through: current.end) }
+    let window = try store.oldestMutationWindow(
+      chatID: chatID, in: current.rowIDs, rowLimit: windowSize)
+    if current.recordsBaseline { recordEarlierEdits(in: window, within: current.rowIDs) }
     guard try check(window, through: cursor, report: report) else { return }
-    if let end = window.olderRowsEnd {
-      sweep?.end = end
+    if window.rowIDs.upperBound < current.rowIDs.upperBound {
+      sweep?.rowIDs = (window.rowIDs.upperBound + 1)...current.rowIDs.upperBound
       return
     }
     sweep = nil
@@ -72,8 +72,10 @@ struct MessageMutationTracker {
     if checkedVersion != sweptVersion { checkedVersion = nil }
   }
 
-  private mutating func recordEarlierEdits(in window: MessageMutationWindow, through end: Int64) {
-    for (rowID, stamp) in window.stamps where rowID <= end && stamps[rowID] == nil {
+  private mutating func recordEarlierEdits(
+    in window: MessageMutationWindow, within rowIDs: ClosedRange<Int64>
+  ) {
+    for (rowID, stamp) in window.stamps where rowIDs.contains(rowID) && stamps[rowID] == nil {
       let changedAt = store.appleDate(from: max(stamp.edited, stamp.retracted))
       if changedAt <= startedAt { stamps[rowID] = stamp }
     }

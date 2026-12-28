@@ -57,21 +57,33 @@ extension MessageStore {
     }
   }
 
-  func mutationWindow(chatID: Int64?, through end: Int64 = .max, rowLimit: Int) throws
-    -> MessageMutationWindow
-  {
+  func newestMutationWindow(chatID: Int64?, rowLimit: Int) throws -> MessageMutationWindow {
     guard schema.hasDateEditedColumn || schema.hasDateRetractedColumn else {
-      return MessageMutationWindow(rowIDs: Int64.min...end, stamps: [:])
+      return MessageMutationWindow(rowIDs: .min ... .max, stamps: [:])
     }
     return try withConnection { db in
       let nextOlderRow =
         try db.scalar(
-          "SELECT ROWID FROM message WHERE ROWID <= ? ORDER BY ROWID DESC LIMIT 1 OFFSET ?",
-          end, rowLimit) as? Int64
-      let start = nextOlderRow.map { $0 + 1 } ?? .min
+          "SELECT ROWID FROM message ORDER BY ROWID DESC LIMIT 1 OFFSET ?", rowLimit) as? Int64
+      let rowIDs = (nextOlderRow.map { $0 + 1 } ?? .min)...Int64.max
       return MessageMutationWindow(
-        rowIDs: start...end,
-        stamps: try mutationStamps(chatID: chatID, rowIDs: start...end))
+        rowIDs: rowIDs, stamps: try mutationStamps(chatID: chatID, rowIDs: rowIDs))
+    }
+  }
+
+  func oldestMutationWindow(chatID: Int64?, in rowIDs: ClosedRange<Int64>, rowLimit: Int) throws
+    -> MessageMutationWindow
+  {
+    try withConnection { db in
+      let nextNewerRow =
+        try db.scalar(
+          """
+          SELECT ROWID FROM message WHERE ROWID BETWEEN ? AND ?
+          ORDER BY ROWID LIMIT 1 OFFSET ?
+          """, rowIDs.lowerBound, rowIDs.upperBound, rowLimit) as? Int64
+      let window = rowIDs.lowerBound...(nextNewerRow.map { $0 - 1 } ?? rowIDs.upperBound)
+      return MessageMutationWindow(
+        rowIDs: window, stamps: try mutationStamps(chatID: chatID, rowIDs: window))
     }
   }
 

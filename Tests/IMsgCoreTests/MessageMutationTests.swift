@@ -484,12 +484,15 @@ func mutationWindowsCoverEveryRowOnceAcrossGaps() throws {
     try db.run("UPDATE message SET ROWID = 90000 WHERE ROWID = 3")
     try db.run("UPDATE message SET date_edited = 2000000000")
   }
-  var end: Int64? = .max
+  let newest = try store.newestMutationWindow(chatID: nil, rowLimit: 1)
+  #expect(newest.stamps.keys.sorted() == [90000])
+  var older = Int64.min...(try #require(newest.olderRowsEnd))
   var windows: [[Int64]] = []
-  while let through = end {
-    let window = try store.mutationWindow(chatID: nil, through: through, rowLimit: 2)
+  while windows.count < 2 {
+    let window = try store.oldestMutationWindow(chatID: nil, in: older, rowLimit: 1)
     windows.append(window.stamps.keys.sorted())
-    end = window.olderRowsEnd
+    if window.rowIDs.upperBound == older.upperBound { break }
+    older = (window.rowIDs.upperBound + 1)...older.upperBound
   }
-  #expect(windows == [[2, 90000], [1]])
+  #expect(windows == [[1], [2]])
 }
