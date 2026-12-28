@@ -155,8 +155,9 @@ The newest 2,000 rows, across all chats and including reactions, are checked for
 changes first. Older rows are checked in the background, so their edits and
 unsends can arrive after newer messages. A delayed iCloud update is reported,
 unless it changes an older row before that row is first read and is dated before
-the watch started. That comparison uses this Mac's clock, so if the clock is
-behind, an earlier edit to an older row can be reported as new.
+the watch started. That comparison uses this Mac's clock. If the clock is ahead,
+a change to an older row made just after the start can be missed too; if it is
+behind, an earlier one can be reported as new.
 
 ### Opt-in edit history
 
