@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Report each message's own `service` (`iMessage`, `SMS`, `RCS`) on RPC message payloads. A chat can mix services, so a client that must refuse SMS or RCS needs the message's service rather than the chat's.
 - Keep names and attachment labels on one line and show control characters as printable codes. Message bodies retain tabs and line breaks, and decoded JSON values stay the same.
 
 ## 0.22.3 - 2026-12-22

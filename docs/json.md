@@ -56,6 +56,7 @@ Returned by `imsg history`, `imsg search`, `imsg watch`, and the JSON-RPC
 | `sender` | string | Raw handle of the author. Outgoing messages use your account from `destination_caller_id`, not the recipient; empty for some older self-sent messages. |
 | `sender_name` | string | Resolved Contacts name when permission granted. |
 | `is_from_me` | bool | True for outbound. |
+| `service` | string | The service this message itself arrived or left on, such as `iMessage`, `SMS` or `RCS`, read from the message row. A chat can mix services, so read this rather than the chat's `service`. Omitted when Messages recorded none. |
 | `text` | string | Plain text. Recovered from `attributedBody` when `text` column is empty. |
 | `created_at` | ISO8601 | Message timestamp. |
 | `attachments` | array | Always present. CLI history/watch JSON keeps its historical populated metadata; RPC read methods populate it only when their `attachments` flag is true. See below. |

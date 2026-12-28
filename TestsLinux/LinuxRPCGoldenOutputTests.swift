@@ -72,6 +72,7 @@ enum RPCGoldenFixture {
       try db.run(
         "INSERT INTO chat_message_join(chat_id, message_id) VALUES (?, ?)", chatID, rowID)
     }
+    try db.run("UPDATE message SET service = 'SMS' WHERE ROWID = 4")
     try db.run(
       """
       INSERT INTO attachment(ROWID, filename, transfer_name, uti, mime_type, total_bytes, is_sticker)
