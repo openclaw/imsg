@@ -23,17 +23,19 @@ private struct ListChatsQuery {
     let routing = ChatRoutingSelection(schema: schema)
     let unreadSelection = UnreadChatSelection(enabled: unreadOnly)
     if schema.hasChatMessageJoinMessageDateColumn {
+      // MAX over one chat is a single index lookup. Grouping a join instead reads every message.
       self.sql = """
         SELECT c.ROWID AS chat_rowid, IFNULL(NULLIF(c.display_name, ''), c.chat_identifier) AS name,
                c.chat_identifier AS chat_identifier, c.service_name AS service_name,
-               MAX(cmj.message_date) AS last_date,
+               (
+                 SELECT MAX(cmj.message_date) FROM chat_message_join cmj WHERE cmj.chat_id = c.ROWID
+               ) AS last_date,
                \(routing.accountIDColumn) AS account_id,
                \(routing.accountLoginColumn) AS account_login,
                \(routing.lastAddressedHandleColumn) AS last_addressed_handle
         FROM chat c
-        JOIN chat_message_join cmj ON c.ROWID = cmj.chat_id
         \(unreadSelection.joinClause)
-        GROUP BY c.ROWID
+        WHERE EXISTS (SELECT 1 FROM chat_message_join cmj WHERE cmj.chat_id = c.ROWID)
         ORDER BY last_date DESC, c.ROWID DESC
         LIMIT ? OFFSET ?
         """
