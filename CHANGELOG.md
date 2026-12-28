@@ -4,7 +4,7 @@
 
 - Keep names and attachment labels on one line and show control characters as printable codes. Message bodies retain tabs and line breaks, and decoded JSON values stay the same.
 
-- Report new messages promptly on Macs with a long history. `watch` checked every stored message for edits before it looked for new ones, and `history` read every reaction in full. Edits to older messages are now checked in the background, and arrive after new messages.
+- Report new messages promptly on Macs with a long history. `watch` checked every stored message for edits before it looked for new ones, and `history --json` and RPC `messages.history` read every reaction in full. Edits and unsends of older messages are now checked in the background, so they can arrive after newer messages. One that syncs late, just after a watch starts, can be missed; see `docs/json.md`.
 
 ## 0.22.3 - 2026-12-22
 
