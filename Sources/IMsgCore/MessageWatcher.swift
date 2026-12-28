@@ -393,14 +393,10 @@ private final class WatchState: @unchecked Sendable {
       return true
     case .dropped:
       finish(throwing: MessageWatcherOverflowError(resumeAfterRowID: resumeAfterRowID))
-      return false
-    case .terminated:
+    default:
       stopSources()
-      return false
-    @unknown default:
-      stopSources()
-      return false
     }
+    return false
   }
 
   private func finish(throwing error: Error) {

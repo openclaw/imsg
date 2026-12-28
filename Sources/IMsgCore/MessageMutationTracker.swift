@@ -1,3 +1,5 @@
+import Foundation
+
 struct MessageMutationTracker {
   private struct Sweep {
     let databaseVersion: MessageDatabaseVersion
@@ -9,6 +11,7 @@ struct MessageMutationTracker {
   private let chatID: Int64?
   private let windowSize: Int
   private let batchLimit: Int
+  private var startedAt = Date()
   private var stamps: [Int64: MessageMutationStamp] = [:]
   private var checkedVersion: MessageDatabaseVersion?
   private var sweptVersion: MessageDatabaseVersion?
@@ -25,6 +28,7 @@ struct MessageMutationTracker {
   }
 
   mutating func recordBaseline() throws {
+    startedAt = Date()
     let version = try store.mutationDatabaseVersion()
     let window = try store.mutationWindow(chatID: chatID, rowLimit: windowSize)
     stamps = window.stamps
@@ -41,6 +45,7 @@ struct MessageMutationTracker {
     let version = try store.mutationDatabaseVersion()
     guard version != checkedVersion else { return true }
     let window = try store.mutationWindow(chatID: chatID, rowLimit: windowSize)
+    if let sweep, sweep.recordsBaseline { recordEarlierEdits(in: window, through: sweep.end) }
     guard try check(window, through: cursor, report: report) else { return false }
     checkedVersion = version
     if sweep == nil, sweptVersion != version {
@@ -56,11 +61,8 @@ struct MessageMutationTracker {
     guard let current = sweep else { return }
     let window = try store.mutationWindow(
       chatID: chatID, through: current.end, rowLimit: windowSize)
-    if current.recordsBaseline {
-      stamps.merge(window.stamps) { known, _ in known }
-    } else if try !check(window, through: cursor, report: report) {
-      return
-    }
+    if current.recordsBaseline { recordEarlierEdits(in: window, through: current.end) }
+    guard try check(window, through: cursor, report: report) else { return }
     if let end = window.olderRowsEnd {
       sweep?.end = end
       return
@@ -68,6 +70,13 @@ struct MessageMutationTracker {
     sweep = nil
     sweptVersion = current.databaseVersion
     if checkedVersion != sweptVersion { checkedVersion = nil }
+  }
+
+  private mutating func recordEarlierEdits(in window: MessageMutationWindow, through end: Int64) {
+    for (rowID, stamp) in window.stamps where rowID <= end && stamps[rowID] == nil {
+      let changedAt = store.appleDate(from: max(stamp.edited, stamp.retracted))
+      if changedAt <= startedAt { stamps[rowID] = stamp }
+    }
   }
 
   private mutating func check(

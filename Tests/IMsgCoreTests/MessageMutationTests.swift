@@ -429,6 +429,33 @@ func newMessageArrivesBeforeOlderHistoryIsCheckedForEdits() async throws {
 }
 
 @Test(.timeLimit(.minutes(1)))
+func editMadeWhileOlderHistoryIsFirstReadIsReported() async throws {
+  let store = try mutationFixture()
+  try store.withConnection { db in
+    try db.run("UPDATE message SET date_edited = 9000000000 WHERE ROWID = 1")
+  }
+  let polls = WatcherPollController()
+  defer { polls.releaseAll() }
+  let baseline = polls.pauseNextPoll()
+  let stream = MessageWatcher(store: store, mutationWindowSize: 1, didPoll: polls.didPoll).stream(
+    chatID: 1, configuration: .init(debounceInterval: 0, fallbackPollInterval: 0.01))
+  let collector = collectMessages(stream, through: 4)
+  defer { collector.cancel() }
+  await polls.waitUntilPaused(baseline)
+  let now = Int64((Date().timeIntervalSince1970 - MessageStore.appleEpochOffset) * 1_000_000_000)
+  try store.withConnection { db in
+    try db.run("UPDATE message SET date_edited = ? WHERE ROWID = 2", now + 1_000_000_000)
+  }
+  polls.release(baseline)
+  await polls.waitForPoll(baseline + 8)
+  try insertMessage(4, into: store)
+
+  let result = try await collector.value
+  #expect(result.map(\.rowID) == [2, 4])
+  #expect(result.map(\.mutationEvent) == [.edited, nil])
+}
+
+@Test(.timeLimit(.minutes(1)))
 func editedArrivalsBeyondTheNewestWindowAreNotReplayed() async throws {
   let store = try mutationFixture()
   let polls = WatcherPollController()
