@@ -23,8 +23,11 @@ extension MessageStore {
     db: Connection,
     limit: Int,
     matchesText: (String) -> Bool = { _ in true }
-  ) throws -> (messages: [Message], scanned: Int) {
+  ) throws -> (
+    messages: [Message], scanned: Int, mutationStamps: [Int64: MessageMutationStamp]
+  ) {
     var messages: [Message] = []
+    var mutationStamps: [Int64: MessageMutationStamp] = [:]
     var scanned = 0
     var parentCache: ReplyParentCache = [:]
     var pollOptionCache = PollOptionTextCache()
@@ -34,11 +37,14 @@ extension MessageStore {
       let decoded = try decodeMessageRow(
         row, columns: query.selection.columns, fallbackChatID: query.fallbackChatID)
       guard matchesText(decoded.text) else { continue }
+      if decoded.mutationStamp.isSet {
+        mutationStamps[decoded.rowID] = decoded.mutationStamp
+      }
       messages.append(
         try message(
           from: decoded, db, parentCache: &parentCache, pollOptionCache: &pollOptionCache))
     }
-    return (messages, scanned)
+    return (messages, scanned, mutationStamps)
   }
 
   func newestMessages(
@@ -189,7 +195,7 @@ extension MessageStore {
     includeReactions: Bool
   ) throws -> MessagesAfterBatch {
     guard limit > 0 else {
-      return MessagesAfterBatch(messages: [], maxScannedRowID: afterRowID)
+      return MessagesAfterBatch(messages: [], maxScannedRowID: afterRowID, mutationStamps: [:])
     }
     let query = MessagePageQuery(
       store: self,
@@ -198,10 +204,11 @@ extension MessageStore {
       includeReactions: includeReactions
     )
     return try withConnection { db in
-      let messages = try readPage(query, db: db, limit: limit).messages
+      let page = try readPage(query, db: db, limit: limit)
       return MessagesAfterBatch(
-        messages: try pageVisibleMessages(messages, db: db),
-        maxScannedRowID: messages.last?.rowID ?? afterRowID
+        messages: try pageVisibleMessages(page.messages, db: db),
+        maxScannedRowID: page.messages.last?.rowID ?? afterRowID,
+        mutationStamps: page.mutationStamps
       )
     }
   }
@@ -404,6 +411,7 @@ extension MessageStore {
       balloonBundleID: balloonBundleID,
       poll: unsentAt == nil ? poll : nil,
       isRead: isRead,
+      mutationStamp: stamp,
       editedAt: editedAt,
       unsentAt: unsentAt,
       dateRead: dateRead,

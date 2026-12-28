@@ -375,3 +375,94 @@ func watcherReportsAnEditThenAnUnsendRecordedOnlyAsRetractedParts() async throws
   #expect(result[1].text.isEmpty)
   #expect(result[1].unsentAt == Date(timeIntervalSince1970: MessageStore.appleEpochOffset + 3))
 }
+
+private func insertMessage(_ rowID: Int, dateEdited: Int64 = 0, into store: MessageStore) throws {
+  try store.withConnection { db in
+    try db.run(
+      """
+      INSERT INTO message(ROWID, handle_id, text, guid, date, is_from_me, service, date_edited)
+      VALUES (?, 1, 'new', ?, 4000000000, 0, 'iMessage', ?)
+      """, rowID, "message-\(rowID)", dateEdited)
+    try db.run("INSERT INTO chat_message_join VALUES (1, ?)", rowID)
+  }
+}
+
+private func collectMessages(
+  _ stream: AsyncThrowingStream<Message, Error>, through lastRowID: Int64
+) -> Task<[Message], Error> {
+  Task {
+    var result: [Message] = []
+    for try await message in stream {
+      result.append(message)
+      if message.rowID == lastRowID { break }
+    }
+    return result
+  }
+}
+
+@Test(.timeLimit(.minutes(1)))
+func newMessageArrivesBeforeOlderHistoryIsCheckedForEdits() async throws {
+  let store = try mutationFixture()
+  try store.withConnection { db in
+    try db.run("UPDATE message SET date_edited = 9000000000 WHERE ROWID = 1")
+  }
+  let polls = WatcherPollController()
+  defer { polls.releaseAll() }
+  let stream = MessageWatcher(store: store, mutationWindowSize: 1, didPoll: polls.didPoll).stream(
+    chatID: 1, configuration: .init(debounceInterval: 0, fallbackPollInterval: 0.01))
+  let collector = collectMessages(stream, through: 5)
+  defer { collector.cancel() }
+  await polls.waitForPoll(8)
+  let paused = polls.pauseNextPoll()
+  await polls.waitUntilPaused(paused)
+  try store.withConnection { db in
+    try db.run("UPDATE message SET date_edited = 2000000000 WHERE ROWID = 2")
+  }
+  try insertMessage(4, into: store)
+  polls.release(paused)
+  await polls.waitForPoll(paused + 8)
+  try insertMessage(5, into: store)
+
+  let result = try await collector.value
+  #expect(result.map(\.rowID) == [4, 2, 5])
+  #expect(result.map(\.mutationEvent) == [nil, .edited, nil])
+}
+
+@Test(.timeLimit(.minutes(1)))
+func editedArrivalsBeyondTheNewestWindowAreNotReplayed() async throws {
+  let store = try mutationFixture()
+  let polls = WatcherPollController()
+  defer { polls.releaseAll() }
+  let stream = MessageWatcher(store: store, mutationWindowSize: 1, didPoll: polls.didPoll).stream(
+    chatID: 1, configuration: .init(debounceInterval: 0, fallbackPollInterval: 0.01))
+  let collector = collectMessages(stream, through: 7)
+  defer { collector.cancel() }
+  await polls.waitForPoll(8)
+  let paused = polls.pauseNextPoll()
+  await polls.waitUntilPaused(paused)
+  for rowID in 4...6 { try insertMessage(rowID, dateEdited: 5_000_000_000, into: store) }
+  polls.release(paused)
+  await polls.waitForPoll(paused + 12)
+  try insertMessage(7, into: store)
+
+  let result = try await collector.value
+  #expect(result.map(\.rowID) == [4, 5, 6, 7])
+  #expect(result.allSatisfy { $0.mutationEvent == nil })
+}
+
+@Test
+func mutationWindowsCoverEveryRowOnceAcrossGaps() throws {
+  let store = try mutationFixture()
+  try store.withConnection { db in
+    try db.run("UPDATE message SET ROWID = 90000 WHERE ROWID = 3")
+    try db.run("UPDATE message SET date_edited = 2000000000")
+  }
+  var end: Int64? = .max
+  var windows: [[Int64]] = []
+  while let through = end {
+    let window = try store.mutationWindow(chatID: nil, through: through, rowLimit: 2)
+    windows.append(window.stamps.keys.sorted())
+    end = window.olderRowsEnd
+  }
+  #expect(windows == [[2, 90000], [1]])
+}

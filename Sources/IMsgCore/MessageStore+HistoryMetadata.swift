@@ -3,6 +3,11 @@ import SQLite
 
 extension MessageStore {
   private static let bulkAttachmentBatchSize = 500
+  static let associatedMessageReferencesSQL = """
+    SELECT ROWID AS reaction_rowid, associated_message_guid
+    FROM message
+    WHERE associated_message_guid > ''
+    """
 
   public func attachments(
     for messageIDs: [Int64],
@@ -66,29 +71,33 @@ extension MessageStore {
     let bodyColumn = schema.hasAttributedBody ? "r.attributedBody" : "NULL"
     let destinationCallerColumn = schema.hasDestinationCallerID ? "r.destination_caller_id" : "NULL"
     let emojiColumn = schema.hasAssociatedMessageEmojiColumn ? "r.associated_message_emoji" : "NULL"
-    // A reaction can be joined to a different chat than its target. Scan the indexed
-    // associated-message rows once, then match only the requested GUIDs in memory.
     let sql = """
-      SELECT r.ROWID AS reaction_rowid, r.associated_message_guid AS associated_message_guid,
-             r.associated_message_type AS associated_message_type, h.id AS sender,
-             r.is_from_me AS is_from_me, r.date AS date, IFNULL(r.text, '') AS text,
+      SELECT r.ROWID AS reaction_rowid, r.associated_message_type AS associated_message_type,
+             h.id AS sender, r.is_from_me AS is_from_me, r.date AS date,
+             IFNULL(r.text, '') AS text,
              \(destinationCallerColumn) AS destination_caller_id, \(bodyColumn) AS body,
              \(emojiColumn) AS associated_emoji
       FROM message r
       LEFT JOIN handle h ON r.handle_id = h.ROWID
-      WHERE r.associated_message_guid IS NOT NULL
-        AND r.associated_message_guid != ''
-        AND \(reactionPredicate("r.associated_message_type"))
+      WHERE r.ROWID = ? AND \(reactionPredicate("r.associated_message_type"))
       """
 
     try withConnection { db in
-      let rows = try db.prepareRowIterator(sql)
-      while let row = try rows.failableNext() {
+      var candidates: [(rowID: Int64, messageID: Int64)] = []
+      let references = try db.prepareRowIterator(Self.associatedMessageReferencesSQL)
+      while let row = try references.failableNext() {
         let associatedGUID = try stringValue(row, "associated_message_guid")
         let baseGUID = normalizeAssociatedGUID(associatedGUID).lowercased()
-        guard let messageID = messageIDByGUID[baseGUID] else { continue }
-
-        matchedRows.append(try decodeReactionRow(row, messageID: messageID))
+        guard let messageID = messageIDByGUID[baseGUID],
+          let rowID = try int64Value(row, "reaction_rowid")
+        else { continue }
+        candidates.append((rowID, messageID))
+      }
+      for candidate in candidates {
+        let rows = try db.prepareRowIterator(sql, bindings: [candidate.rowID])
+        if let row = try rows.failableNext() {
+          matchedRows.append(try decodeReactionRow(row, messageID: candidate.messageID))
+        }
       }
     }
     matchedRows.sort {

@@ -446,3 +446,18 @@ private func reactionSnapshot(_ store: MessageStore, bulk: Bool) throws -> [Reac
   }
   return try store.reactions(for: 1)
 }
+
+@Test
+func reactionLookupFindsReferencesFromTheIndexAlone() throws {
+  let db = try Connection(.inMemory)
+  try MessageDatabaseFixture.createSchema(db, options: .init(includeReactionColumns: true))
+  try db.execute(
+    """
+    CREATE INDEX message_idx_associated_message ON message(associated_message_guid)
+      WHERE associated_message_guid IS NOT NULL
+    """)
+  let sql = MessageStore.associatedMessageReferencesSQL
+  let plan = try db.prepare("EXPLAIN QUERY PLAN \(sql)").map { $0[3] as? String ?? "" }
+  #expect(plan.count == 1)
+  #expect(plan.first?.contains("USING COVERING INDEX message_idx_associated_message") == true)
+}
