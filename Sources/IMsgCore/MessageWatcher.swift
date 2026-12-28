@@ -407,6 +407,7 @@ private final class WatchState: @unchecked Sendable {
   private func stopSources() {
     guard !stopped else { return }
     stopped = true
+    mutations.releaseSnapshot()
     #if os(macOS)
       for registration in fileSources.values {
         registration.source.cancel()

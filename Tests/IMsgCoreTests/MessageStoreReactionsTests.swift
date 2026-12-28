@@ -461,3 +461,26 @@ func reactionLookupFindsReferencesFromTheIndexAlone() throws {
   #expect(plan.count == 1)
   #expect(plan.first?.contains("USING COVERING INDEX message_idx_associated_message") == true)
 }
+
+@Test
+func bulkReactionsAreAllReturnedWhenTheyFillSeveralQueries() throws {
+  let db = try ReactionTestDatabase.makeConnection()
+  for rowID in 1...1_001 {
+    try db.run(
+      """
+      INSERT INTO message(ROWID, handle_id, text, guid, date, is_from_me)
+      VALUES (?, 1, 'message', ?, ?, 0)
+      """, rowID, "guid-\(rowID)", rowID)
+    try db.run("INSERT INTO chat_message_join VALUES (1, ?)", rowID)
+    try db.run(
+      """
+      INSERT INTO message(
+        ROWID, handle_id, text, guid, associated_message_guid, associated_message_type, date, is_from_me)
+      VALUES (?, 2, '', ?, ?, 2000, ?, 0)
+      """, rowID + 10_000, "reaction-\(rowID)", "p:0/guid-\(rowID)", rowID + 10_000)
+  }
+  let store = try MessageStore(connection: db, path: ":memory:")
+  let reactions = try store.reactions(for: try store.messages(chatID: 1, limit: 2_000))
+  #expect(reactions.count == 1_001)
+  #expect(reactions.allSatisfy { $0.value.map(\.rowID) == [$0.key + 10_000] })
+}

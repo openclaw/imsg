@@ -4,8 +4,9 @@ import Testing
 
 @testable import IMsgCore
 
-private func mutationFixture() throws -> MessageStore {
-  let db = try Connection(.inMemory)
+private func mutationFixture(path: String? = nil) throws -> MessageStore {
+  let db = try path.map { try Connection($0) } ?? Connection(.inMemory)
+  if path != nil { try db.execute("PRAGMA journal_mode = WAL") }
   try MessageDatabaseFixture.createSchema(
     db,
     options: .init(
@@ -23,7 +24,7 @@ private func mutationFixture() throws -> MessageStore {
       """, rowID, "message-\(rowID)")
     try db.run("INSERT INTO chat_message_join VALUES (?, ?)", rowID == 3 ? 2 : 1, rowID)
   }
-  return try MessageStore(connection: db, path: ":memory:")
+  return try MessageStore(connection: db, path: path ?? ":memory:")
 }
 
 @Test
@@ -429,8 +430,12 @@ func newMessageArrivesBeforeOlderHistoryIsCheckedForEdits() async throws {
 }
 
 @Test(.timeLimit(.minutes(1)))
-func editMadeWhileOlderHistoryIsFirstReadIsReported() async throws {
-  let store = try mutationFixture()
+func changesMadeWhileOlderHistoryIsFirstReadAreReportedWhateverTheirDates() async throws {
+  let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+  defer { try? FileManager.default.removeItem(at: folder) }
+  let store = try mutationFixture(path: folder.appendingPathComponent("chat.db").path)
+  for rowID in 4...7 { try insertMessage(rowID, into: store) }
   try store.withConnection { db in
     try db.run("UPDATE message SET date_edited = 9000000000 WHERE ROWID = 1")
   }
@@ -439,20 +444,60 @@ func editMadeWhileOlderHistoryIsFirstReadIsReported() async throws {
   let baseline = polls.pauseNextPoll()
   let stream = MessageWatcher(store: store, mutationWindowSize: 1, didPoll: polls.didPoll).stream(
     chatID: 1, configuration: .init(debounceInterval: 0, fallbackPollInterval: 0.01))
-  let collector = collectMessages(stream, through: 4)
+  let collector = collectMessages(stream, through: 9)
   defer { collector.cancel() }
   await polls.waitUntilPaused(baseline)
-  let now = Int64((Date().timeIntervalSince1970 - MessageStore.appleEpochOffset) * 1_000_000_000)
   try store.withConnection { db in
-    try db.run("UPDATE message SET date_edited = ? WHERE ROWID = 2", now + 1_000_000_000)
+    try db.run("UPDATE message SET date_edited = 2000000000 WHERE ROWID = 2")
+    try db.run("UPDATE message SET date_retracted = 2000000000 WHERE ROWID = 4")
   }
+  try insertMessage(8, into: store)
   polls.release(baseline)
-  await polls.waitForPoll(baseline + 8)
-  try insertMessage(4, into: store)
+  await polls.waitForPoll(baseline + 40)
+  try insertMessage(9, into: store)
 
   let result = try await collector.value
-  #expect(result.map(\.rowID) == [2, 4])
-  #expect(result.map(\.mutationEvent) == [.edited, nil])
+  #expect(result.map(\.rowID) == [8, 2, 4, 9])
+  #expect(result.map(\.mutationEvent) == [nil, .edited, .unsent, nil])
+}
+
+@Test
+func editsWaitingForAChatUseTheBudgetWithoutHidingLaterEdits() throws {
+  let store = try mutationFixture()
+  var tracker = MessageMutationTracker(store: store, chatID: nil, windowSize: 10, batchLimit: 1)
+  try tracker.recordBaseline()
+  try store.withConnection { db in
+    try db.run("DELETE FROM chat_message_join WHERE message_id IN (1, 2)")
+    try db.run("UPDATE message SET date_edited = 2000000000")
+  }
+  var reported: [Int64] = []
+  let report: (Message) -> Bool = {
+    reported.append($0.rowID)
+    return true
+  }
+  #expect(try !tracker.checkNewestRows(through: 3, report: report))
+  #expect(try !tracker.checkNewestRows(through: 3, report: report))
+  #expect(reported.isEmpty)
+  #expect(try tracker.checkNewestRows(through: 3, report: report))
+  #expect(reported == [3])
+
+  try store.withConnection { db in
+    try db.run("INSERT INTO chat_message_join VALUES (1, 1), (1, 2)")
+  }
+  #expect(try !tracker.checkNewestRows(through: 3, report: report))
+  #expect(try tracker.checkNewestRows(through: 3, report: report))
+  #expect(reported == [3, 1, 2])
+}
+
+@Test
+func removingStampsKeepsRowsOutsideTheWindow() {
+  let stamp = MessageMutationStamp(edited: 1, retracted: 0)
+  var stamps = MessageMutationStamps()
+  stamps.recordMissing([5: stamp, 1: stamp, 9: stamp, 3: stamp])
+  stamps.removeRows(in: 2...6, notIn: [5: stamp])
+  #expect([1, 3, 5, 9].map { stamps[$0] != nil } == [true, false, true, true])
+  stamps.removeRows(in: .min ... .max, notIn: [:])
+  #expect([1, 5, 9].allSatisfy { stamps[$0] == nil })
 }
 
 @Test(.timeLimit(.minutes(1)))

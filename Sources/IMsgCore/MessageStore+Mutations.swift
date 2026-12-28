@@ -57,6 +57,24 @@ extension MessageStore {
     }
   }
 
+  /// A second connection that keeps reading the database as it is now. Only write-ahead logging
+  /// lets one stay open without blocking Messages; other databases return nil.
+  func mutationSnapshot() -> MessageStore? {
+    guard schema.hasDateEditedColumn || schema.hasDateRetractedColumn,
+      let mode = try? withConnection({ try $0.scalar("PRAGMA journal_mode") as? String }),
+      mode == "wal", let snapshot = try? MessageStore(path: path)
+    else { return nil }
+    do {
+      try snapshot.withConnection { db in
+        try db.execute("BEGIN")
+        _ = try db.scalar("SELECT ROWID FROM message LIMIT 1")
+      }
+      return snapshot
+    } catch {
+      return nil
+    }
+  }
+
   func newestMutationWindow(chatID: Int64?, rowLimit: Int) throws -> MessageMutationWindow {
     guard schema.hasDateEditedColumn || schema.hasDateRetractedColumn else {
       return MessageMutationWindow(rowIDs: .min ... .max, stamps: [:])

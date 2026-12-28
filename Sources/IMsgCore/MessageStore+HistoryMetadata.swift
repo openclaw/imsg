@@ -2,7 +2,7 @@ import Foundation
 import SQLite
 
 extension MessageStore {
-  private static let bulkAttachmentBatchSize = 500
+  private static let bulkQueryBatchSize = 500
   static let associatedMessageReferencesSQL = """
     SELECT ROWID AS reaction_rowid, associated_message_guid
     FROM message
@@ -17,8 +17,8 @@ extension MessageStore {
     guard !uniqueIDs.isEmpty else { return [:] }
 
     var metasByMessageID: [Int64: [AttachmentMeta]] = [:]
-    for start in stride(from: 0, to: uniqueIDs.count, by: Self.bulkAttachmentBatchSize) {
-      let end = min(start + Self.bulkAttachmentBatchSize, uniqueIDs.count)
+    for start in stride(from: 0, to: uniqueIDs.count, by: Self.bulkQueryBatchSize) {
+      let end = min(start + Self.bulkQueryBatchSize, uniqueIDs.count)
       let batch = Array(uniqueIDs[start..<end])
       let placeholders = Array(repeating: "?", count: batch.count).joined(separator: ",")
       let sql = """
@@ -71,7 +71,7 @@ extension MessageStore {
     let bodyColumn = schema.hasAttributedBody ? "r.attributedBody" : "NULL"
     let destinationCallerColumn = schema.hasDestinationCallerID ? "r.destination_caller_id" : "NULL"
     let emojiColumn = schema.hasAssociatedMessageEmojiColumn ? "r.associated_message_emoji" : "NULL"
-    let sql = """
+    let selectSQL = """
       SELECT r.ROWID AS reaction_rowid, r.associated_message_type AS associated_message_type,
              h.id AS sender, r.is_from_me AS is_from_me, r.date AS date,
              IFNULL(r.text, '') AS text,
@@ -79,11 +79,11 @@ extension MessageStore {
              \(emojiColumn) AS associated_emoji
       FROM message r
       LEFT JOIN handle h ON r.handle_id = h.ROWID
-      WHERE r.ROWID = ? AND \(reactionPredicate("r.associated_message_type"))
+      WHERE \(reactionPredicate("r.associated_message_type"))
       """
 
     try withConnection { db in
-      var candidates: [(rowID: Int64, messageID: Int64)] = []
+      var messageIDByReactionID: [Int64: Int64] = [:]
       let references = try db.prepareRowIterator(Self.associatedMessageReferencesSQL)
       while let row = try references.failableNext() {
         let associatedGUID = try stringValue(row, "associated_message_guid")
@@ -91,12 +91,19 @@ extension MessageStore {
         guard let messageID = messageIDByGUID[baseGUID],
           let rowID = try int64Value(row, "reaction_rowid")
         else { continue }
-        candidates.append((rowID, messageID))
+        messageIDByReactionID[rowID] = messageID
       }
-      for candidate in candidates {
-        let rows = try db.prepareRowIterator(sql, bindings: [candidate.rowID])
-        if let row = try rows.failableNext() {
-          matchedRows.append(try decodeReactionRow(row, messageID: candidate.messageID))
+      let reactionIDs = messageIDByReactionID.keys.sorted()
+      for start in stride(from: 0, to: reactionIDs.count, by: Self.bulkQueryBatchSize) {
+        let batch = reactionIDs[start..<min(start + Self.bulkQueryBatchSize, reactionIDs.count)]
+        let placeholders = Array(repeating: "?", count: batch.count).joined(separator: ",")
+        let rows = try db.prepareRowIterator(
+          "\(selectSQL) AND r.ROWID IN (\(placeholders))", bindings: batch.map { $0 })
+        while let row = try rows.failableNext() {
+          guard let rowID = try int64Value(row, "reaction_rowid"),
+            let messageID = messageIDByReactionID[rowID]
+          else { continue }
+          matchedRows.append(try decodeReactionRow(row, messageID: messageID))
         }
       }
     }

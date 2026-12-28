@@ -149,15 +149,12 @@ edits and unsends. Several changes between polls can collapse into the latest
 stored state; an unsend takes precedence over an edit. No edit-history archive
 or deletion events are inferred. Chat, participant, and date filters apply to
 the original message, including its original creation date. Timestamp changes
-are compared per row, so equal timestamps on different rows are not skipped.
+are compared per row, so delayed iCloud updates and equal timestamps on different
+rows are not skipped.
 
 The newest 2,000 rows, across all chats and including reactions, are checked for
 changes first. Older rows are checked in the background, so their edits and
-unsends can arrive after newer messages. A delayed iCloud update is reported,
-unless it changes an older row before that row is first read and is dated before
-the watch started. That comparison uses this Mac's clock. If the clock is ahead,
-a change to an older row made just after the start can be missed too; if it is
-behind, an earlier one can be reported as new.
+unsends can arrive after newer messages.
 
 ### Opt-in edit history
 
