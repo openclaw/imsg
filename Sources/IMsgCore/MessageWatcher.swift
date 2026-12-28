@@ -407,7 +407,8 @@ private final class WatchState: @unchecked Sendable {
   private func stopSources() {
     guard !stopped else { return }
     stopped = true
-    mutations.releaseSnapshot()
+    // The tracker may be the caller, by way of `reportMutation`, so it can't be changed here.
+    queue.async { self.mutations.releaseSnapshot() }
     #if os(macOS)
       for registration in fileSources.values {
         registration.source.cancel()

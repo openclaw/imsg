@@ -100,7 +100,11 @@ struct MessageMutationTracker {
     baseline = current.rowIDs.after(window.rowIDs.upperBound).map {
       Baseline(snapshot: current.snapshot, rowIDs: $0)
     }
-    if baseline == nil { checkedVersion = nil }
+    if baseline == nil {
+      // A check already under way may have passed rows that had no baseline yet.
+      newestCheck = nil
+      checkedVersion = nil
+    }
   }
 
   /// Returns the last row looked at when the poll's budget runs out before the window does.
