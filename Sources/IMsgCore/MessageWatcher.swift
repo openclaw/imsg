@@ -173,7 +173,7 @@ private final class WatchState: @unchecked Sendable {
   func start() {
     queue.async {
       do {
-        try self.mutations.recordBaseline()
+        if self.configuration.batchLimit > 0 { try self.mutations.recordBaseline() }
         if self.cursor == 0 {
           self.cursor = try self.store.maxRowID()
           self.resumeAfterRowID = self.cursor
@@ -407,7 +407,6 @@ private final class WatchState: @unchecked Sendable {
   private func stopSources() {
     guard !stopped else { return }
     stopped = true
-    // The tracker may be the caller, by way of `reportMutation`, so it can't be changed here.
     queue.async { self.mutations.releaseSnapshot() }
     #if os(macOS)
       for registration in fileSources.values {

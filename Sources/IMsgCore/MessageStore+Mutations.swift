@@ -57,8 +57,6 @@ extension MessageStore {
     }
   }
 
-  /// A second connection that keeps reading the database as it is now. Only write-ahead logging
-  /// lets one stay open without blocking Messages; other databases return nil.
   func mutationSnapshot() -> MessageStore? {
     guard schema.hasDateEditedColumn || schema.hasDateRetractedColumn,
       let mode = try? withConnection({ try $0.scalar("PRAGMA journal_mode") as? String }),

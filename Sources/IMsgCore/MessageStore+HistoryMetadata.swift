@@ -83,27 +83,29 @@ extension MessageStore {
       """
 
     try withConnection { db in
-      var messageIDByReactionID: [Int64: Int64] = [:]
-      let references = try db.prepareRowIterator(Self.associatedMessageReferencesSQL)
-      while let row = try references.failableNext() {
-        let associatedGUID = try stringValue(row, "associated_message_guid")
-        let baseGUID = normalizeAssociatedGUID(associatedGUID).lowercased()
-        guard let messageID = messageIDByGUID[baseGUID],
-          let rowID = try int64Value(row, "reaction_rowid")
-        else { continue }
-        messageIDByReactionID[rowID] = messageID
-      }
-      let reactionIDs = messageIDByReactionID.keys.sorted()
-      for start in stride(from: 0, to: reactionIDs.count, by: Self.bulkQueryBatchSize) {
-        let batch = reactionIDs[start..<min(start + Self.bulkQueryBatchSize, reactionIDs.count)]
-        let placeholders = Array(repeating: "?", count: batch.count).joined(separator: ",")
-        let rows = try db.prepareRowIterator(
-          "\(selectSQL) AND r.ROWID IN (\(placeholders))", bindings: batch.map { $0 })
-        while let row = try rows.failableNext() {
-          guard let rowID = try int64Value(row, "reaction_rowid"),
-            let messageID = messageIDByReactionID[rowID]
+      try db.transaction(.deferred) {
+        var messageIDByReactionID: [Int64: Int64] = [:]
+        let references = try db.prepareRowIterator(Self.associatedMessageReferencesSQL)
+        while let row = try references.failableNext() {
+          let associatedGUID = try stringValue(row, "associated_message_guid")
+          let baseGUID = normalizeAssociatedGUID(associatedGUID).lowercased()
+          guard let messageID = messageIDByGUID[baseGUID],
+            let rowID = try int64Value(row, "reaction_rowid")
           else { continue }
-          matchedRows.append(try decodeReactionRow(row, messageID: messageID))
+          messageIDByReactionID[rowID] = messageID
+        }
+        let reactionIDs = messageIDByReactionID.keys.sorted()
+        for start in stride(from: 0, to: reactionIDs.count, by: Self.bulkQueryBatchSize) {
+          let batch = reactionIDs[start..<min(start + Self.bulkQueryBatchSize, reactionIDs.count)]
+          let placeholders = Array(repeating: "?", count: batch.count).joined(separator: ",")
+          let rows = try db.prepareRowIterator(
+            "\(selectSQL) AND r.ROWID IN (\(placeholders))", bindings: batch.map { $0 })
+          while let row = try rows.failableNext() {
+            guard let rowID = try int64Value(row, "reaction_rowid"),
+              let messageID = messageIDByReactionID[rowID]
+            else { continue }
+            matchedRows.append(try decodeReactionRow(row, messageID: messageID))
+          }
         }
       }
     }

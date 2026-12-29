@@ -172,3 +172,23 @@ func editIsNotMissedWhenTheBaselineEndsPartWayThroughACheck() throws {
   }
   #expect(reported == [4, 3, 5])
 }
+
+@Test(.timeLimit(.minutes(1)))
+func watchThatChecksNoEditsLetsMessagesEmptyItsWriteAheadLog() async throws {
+  let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+  defer { try? FileManager.default.removeItem(at: folder) }
+  let store = try mutationFixture(path: folder.appendingPathComponent("chat.db").path)
+  let polls = WatcherPollController()
+  defer { polls.releaseAll() }
+  let stream = MessageWatcher(store: store, mutationWindowSize: 1, didPoll: polls.didPoll).stream(
+    configuration: .init(debounceInterval: 0, fallbackPollInterval: 0.01, batchLimit: 0))
+  let collector = collectMutationMessages(stream, through: 9)
+  defer { collector.cancel() }
+  await polls.waitForPoll(2)
+  try insertMutationMessage(4, into: store)
+  let blocked = try store.withConnection { db in
+    try db.scalar("PRAGMA wal_checkpoint(TRUNCATE)") as? Int64
+  }
+  #expect(blocked == 0)
+}

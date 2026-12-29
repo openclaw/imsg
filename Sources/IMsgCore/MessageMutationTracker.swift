@@ -37,8 +37,6 @@ struct MessageMutationTracker {
     self.batchLimit = batchLimit
   }
 
-  /// Older rows are read later from a snapshot taken now, so changes made meanwhile still differ
-  /// from the baseline whatever their dates say.
   mutating func recordBaseline() throws {
     sweptVersion = try store.mutationDatabaseVersion()
     guard let snapshot = store.mutationSnapshot() else {
@@ -101,13 +99,11 @@ struct MessageMutationTracker {
       Baseline(snapshot: current.snapshot, rowIDs: $0)
     }
     if baseline == nil {
-      // A check already under way may have passed rows that had no baseline yet.
       newestCheck = nil
       checkedVersion = nil
     }
   }
 
-  /// Returns the last row looked at when the poll's budget runs out before the window does.
   private mutating func check(
     _ window: MessageMutationWindow, after firstRowID: Int64, through cursor: Int64,
     report: (Message) -> Bool
@@ -140,7 +136,6 @@ struct MessageMutationTracker {
   }
 }
 
-/// Keeps row IDs in order so that checking a window costs nothing for rows outside it.
 struct MessageMutationStamps {
   private var rowIDs: [Int64] = []
   private var stamps: [Int64: MessageMutationStamp] = [:]

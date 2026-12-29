@@ -4,14 +4,14 @@ import Testing
 
 @testable import IMsgCore
 
-private enum ReactionTestDatabase {
+enum ReactionTestDatabase {
   static func appleEpoch(_ date: Date) -> Int64 {
     let seconds = date.timeIntervalSince1970 - MessageStore.appleEpochOffset
     return Int64(seconds * 1_000_000_000)
   }
 
-  static func makeConnection() throws -> Connection {
-    let db = try Connection(.inMemory)
+  static func makeConnection(path: String? = nil) throws -> Connection {
+    let db = try path.map { try Connection($0) } ?? Connection(.inMemory)
     try db.execute(
       """
       CREATE TABLE message (
