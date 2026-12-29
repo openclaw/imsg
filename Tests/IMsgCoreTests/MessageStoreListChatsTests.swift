@@ -150,7 +150,6 @@ func listChatsReadsEachMessageOnceWithoutAnIndexOnChatAndDate(index: String) thr
       ROWID INTEGER PRIMARY KEY, chat_identifier TEXT, guid TEXT,
       display_name TEXT, service_name TEXT
     );
-    CREATE TABLE message (ROWID INTEGER PRIMARY KEY, is_from_me INTEGER, is_read INTEGER);
     CREATE TABLE chat_message_join (chat_id INTEGER, message_id INTEGER, message_date INTEGER);
     \(index)
     WITH RECURSIVE ids(n) AS (VALUES(1) UNION ALL SELECT n + 1 FROM ids WHERE n < 300)
