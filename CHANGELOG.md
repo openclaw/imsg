@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- List chats faster on Macs with a long history. `chats` and RPC `chats.list` read only the newest message of each chat instead of every message.
+- List chats faster on Macs with a long history. Where the Messages database has an index on chat and message date, `chats` and RPC `chats.list` use it to find when each chat was last active instead of reading every message's date.
 
 - Keep names and attachment labels on one line and show control characters as printable codes. Message bodies retain tabs and line breaks, and decoded JSON values stay the same.
 

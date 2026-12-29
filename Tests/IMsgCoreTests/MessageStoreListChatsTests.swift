@@ -129,19 +129,56 @@ func listChatsReadsOnlyTheNewestMessageOfEachChat() throws {
   )
   let store = try MessageStore(connection: db, path: ":memory:")
 
-  let thousandsOfSteps = UnsafeMutablePointer<Int>.allocate(capacity: 1)
-  thousandsOfSteps.initialize(to: 0)
-  defer { thousandsOfSteps.deallocate() }
+  var chats: [Chat] = []
+  let steps = try stepsTaken(by: db) { chats = try store.listChats(limit: 10) }
+
+  #expect(
+    chats.map(\.identifier) == ["newest", "tied-second", "tied-first", "oldest", "undated"])
+  #expect(steps < 10_000)
+}
+
+@Test(arguments: [
+  "",
+  "CREATE INDEX by_date ON chat_message_join(message_date, chat_id);",
+  "CREATE INDEX some_chats ON chat_message_join(chat_id, message_date) WHERE chat_id > 150;",
+])
+func listChatsReadsEachMessageOnceWithoutAnIndexOnChatAndDate(index: String) throws {
+  let db = try Connection(.inMemory)
+  try db.execute(
+    """
+    CREATE TABLE chat (
+      ROWID INTEGER PRIMARY KEY, chat_identifier TEXT, guid TEXT,
+      display_name TEXT, service_name TEXT
+    );
+    CREATE TABLE message (ROWID INTEGER PRIMARY KEY, is_from_me INTEGER, is_read INTEGER);
+    CREATE TABLE chat_message_join (chat_id INTEGER, message_id INTEGER, message_date INTEGER);
+    \(index)
+    WITH RECURSIVE ids(n) AS (VALUES(1) UNION ALL SELECT n + 1 FROM ids WHERE n < 300)
+    INSERT INTO chat(ROWID, chat_identifier, service_name) SELECT n, 'chat-' || n, 'iMessage' FROM ids;
+    WITH RECURSIVE ids(n) AS (VALUES(1) UNION ALL SELECT n + 1 FROM ids WHERE n < 30000)
+    INSERT INTO chat_message_join SELECT n % 300 + 1, n, n FROM ids;
+    """
+  )
+  let store = try MessageStore(connection: db, path: ":memory:")
+
+  var chats: [Chat] = []
+  let steps = try stepsTaken(by: db) { chats = try store.listChats(limit: 3) }
+
+  #expect(chats.map(\.identifier) == ["chat-1", "chat-300", "chat-299"])
+  #expect(steps < 5_000_000)
+}
+
+private func stepsTaken(by db: Connection, during work: () throws -> Void) rethrows -> Int {
+  let thousands = UnsafeMutablePointer<Int>.allocate(capacity: 1)
+  thousands.initialize(to: 0)
+  defer { thousands.deallocate() }
   sqlite3_progress_handler(
     db.handle, 1000,
     { context in
       context?.assumingMemoryBound(to: Int.self).pointee += 1
       return 0
-    }, thousandsOfSteps)
+    }, thousands)
   defer { sqlite3_progress_handler(db.handle, 0, nil, nil) }
-  let chats = try store.listChats(limit: 10)
-
-  #expect(
-    chats.map(\.identifier) == ["newest", "tied-second", "tied-first", "oldest", "undated"])
-  #expect(thousandsOfSteps.pointee < 10)
+  try work()
+  return thousands.pointee * 1000
 }
