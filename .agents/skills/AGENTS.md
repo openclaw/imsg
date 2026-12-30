@@ -2,7 +2,11 @@
 
 Install the shared [Crabbox maintainer skill](https://github.com/openclaw/crabbox/tree/6b3bbea1b6b999e440c5f945280e2a58841602f9/skills/crabbox) before running Crabbox proof.
 
-Follow the [Crabbox integration guide](https://github.com/openclaw/crabbox/blob/main/docs/integrations/agents.md) for installation and migration. Keep working copies and their linked checkouts in place until you can follow the owner migration procedure with a fresh, empty destination independent of any catalog checkout.
+For a new installation, follow the [Crabbox installation guide](https://github.com/openclaw/crabbox/blob/main/docs/integrations/agents.md).
+Select the pinned owner commit listed above and an operator-owned skills
+directory that resolves outside any shared catalog checkout, with no `crabbox`
+entry. Keep an existing working `crabbox` skill in place until you can follow
+the owner’s staged migration procedure.
 
 Read the complete installed `~/.agents/skills/crabbox/SKILL.md` and its required
 references before use. Honor an alternate installation location configured by
