@@ -192,6 +192,7 @@ static NSDictionary *handleCheckIMessageAvailability(NSInteger requestId, NSDict
 - (NSString *)transferState;
 - (NSURL *)localURL;
 - (void)setLocalURL:(NSURL *)url;
+- (void)setAudioTranscriptionText:(NSString *)text;
 @end
 
 @interface IMFileTransferCenter : NSObject

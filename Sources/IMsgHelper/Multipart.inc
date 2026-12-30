@@ -173,6 +173,23 @@ static NSAttributedString *buildAttachmentAttributed(NSString *transferGuid,
     return [[NSAttributedString alloc] initWithString:@"￼" attributes:attrs];
 }
 
+static NSAttributedString *annotateAudioTranscription(NSAttributedString *body,
+                                                      NSString *transferGuid,
+                                                      NSString *transcription) {
+    if (!body.length || !transferGuid.length || !transcription.length) return body;
+    NSMutableAttributedString *annotated = [body mutableCopy];
+    [body enumerateAttribute:@"__kIMFileTransferGUIDAttributeName"
+                     inRange:NSMakeRange(0, body.length)
+                     options:0
+                  usingBlock:^(id value, NSRange range, BOOL *stop) {
+        (void)stop;
+        if ([value isEqual:transferGuid]) {
+            [annotated addAttribute:@"IMAudioTranscription" value:transcription range:range];
+        }
+    }];
+    return annotated;
+}
+
 static void setIntegerProperty(id object, SEL selector, NSInteger value) {
     if (!object || ![object respondsToSelector:selector]) return;
     NSMethodSignature *sig = [object methodSignatureForSelector:selector];

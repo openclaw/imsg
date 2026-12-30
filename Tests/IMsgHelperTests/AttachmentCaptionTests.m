@@ -52,6 +52,19 @@ int main(void) {
             check([[body attribute:@"__kIMMessagePartAttributeName" atIndex:0 effectiveRange:NULL] isEqual:@3],
                   @"No caption preserves the requested attachment part index");
         }
+        NSAttributedString *plain = buildCaptionedAttachmentAttributed(
+            @"Caption", nil, @"synthetic-transfer", @"note.caf", 0);
+        NSAttributedString *tagged = annotateAudioTranscription(
+            plain, @"synthetic-transfer", @"Spoken words 👋");
+        check([[tagged attribute:@"IMAudioTranscription" atIndex:tagged.length - 1
+                  effectiveRange:NULL] isEqual:@"Spoken words 👋"],
+              @"Voice note placeholder carries the spoken words");
+        check([tagged attribute:@"IMAudioTranscription" atIndex:0 effectiveRange:NULL] == nil,
+              @"Transcription does not leak onto the caption");
+        check([tagged.string isEqualToString:plain.string],
+              @"Transcription does not change the visible body");
+        check(annotateAudioTranscription(plain, @"synthetic-transfer", @"") == plain,
+              @"No transcription leaves the body unchanged");
     }
     fprintf(stderr, "AttachmentCaptionTests: %lu failures\n", (unsigned long)failures);
     return failures ? 1 : 0;

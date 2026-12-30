@@ -176,7 +176,7 @@ extension RPCServer {
       RPCParameterKeys.chatTarget,
       RPCParameterKeys.replyTarget,
       RPCParameterKeys.partIndex,
-      ["file", "path", "audio", "is_audio", "as_voice"]
+      ["file", "path", "audio", "is_audio", "as_voice", "transcription"]
     )
     let params = try RPCParameters(
       params, method: "send.attachment", supportedKeys: supportedKeys)
@@ -184,6 +184,10 @@ extension RPCServer {
       throw RPCError.invalidParams("file is required")
     }
     let audio = try params.boolean("audio", aliases: ["is_audio", "as_voice"]) ?? false
+    let transcription = try params.string("transcription") ?? ""
+    guard transcription.isEmpty || audio else {
+      throw RPCError.invalidParams("transcription requires audio")
+    }
     let reply = try params.string(
       "reply_to", aliases: ["replyTo", "reply_to_guid", "message_guid"])
     let partIndex = try params.integer("part_index", aliases: ["partIndex"])
@@ -203,6 +207,9 @@ extension RPCServer {
       "filePath": stagedFile,
       "isAudioMessage": audio,
     ]
+    if !transcription.isEmpty {
+      bridgeParams["transcription"] = transcription
+    }
     if let reply, !reply.isEmpty {
       bridgeParams["selectedMessageGuid"] = reply
     }

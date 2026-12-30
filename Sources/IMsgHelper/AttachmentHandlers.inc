@@ -16,9 +16,16 @@ static NSDictionary *handleSendAttachment(NSInteger requestId, NSDictionary *par
     NSNumber *audioFlag = params[@"isAudioMessage"];
     BOOL isAudio = [audioFlag boolValue];
     NSArray *textFormatting = params[@"textFormatting"];
+    NSString *transcription = params[@"transcription"];
 
     if (!chatGuid.length) return notStartedResponse(requestId, @"Missing chatGuid");
     if (!filePath.length) return notStartedResponse(requestId, @"Missing filePath");
+    if (transcription && ![transcription isKindOfClass:[NSString class]]) {
+        return notStartedResponse(requestId, @"transcription must be a string");
+    }
+    if (transcription.length && !isAudio) {
+        return notStartedResponse(requestId, @"transcription requires an audio message");
+    }
     if (!message) message = @"";
     NSError *attrErr = nil;
     NSDictionary *attrs = [[NSFileManager defaultManager]
@@ -80,6 +87,13 @@ static NSDictionary *handleSendAttachment(NSInteger requestId, NSDictionary *par
 
         NSAttributedString *body = buildCaptionedAttachmentAttributed(
             message, textFormatting, transferGuid, filename, partIndex);
+        if (transcription.length) {
+            body = annotateAudioTranscription(body, transferGuid, transcription);
+            if ([transfer respondsToSelector:@selector(setAudioTranscriptionText:)]) {
+                [transfer performSelector:@selector(setAudioTranscriptionText:)
+                               withObject:transcription];
+            }
+        }
 
         NSAttributedString *subjectAttr = subject.length
             ? buildPlainAttributed(subject, 0)

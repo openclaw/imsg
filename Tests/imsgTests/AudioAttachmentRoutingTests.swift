@@ -221,3 +221,84 @@ func rpcAttachmentPreparationKeepsOrdinaryFilesAndStopsFailedAudio(audio: Bool) 
   #expect(output.errors.count == (audio ? 1 : 0))
   #expect(output.responses.count == (audio ? 0 : 1))
 }
+
+@Test
+func cliTranscriptionReachesBridgeForVoiceMessages() async throws {
+  let values = ParsedValues(
+    positional: [],
+    options: [
+      "chat": ["iMessage;-;+15551234567"], "file": ["/tmp/recording.mp3"],
+      "transcription": ["Synthetic words"],
+    ],
+    flags: ["audio", "jsonOutput"]
+  )
+  var bridgeParams: [String: Any] = [:]
+  _ = try await StdoutCapture.capture {
+    try await SendAttachmentCommand.run(
+      values: values,
+      runtime: RuntimeOptions(parsedValues: values),
+      invokeBridge: { _, params in
+        bridgeParams = params
+        return ["messageGuid": "synthetic-guid"]
+      },
+      stageAudioAttachment: { _ in "/tmp/staged-voice.caf" }
+    )
+  }
+  #expect(bridgeParams["transcription"] as? String == "Synthetic words")
+}
+
+@Test
+func cliTranscriptionWithoutAudioStopsBeforeStaging() async {
+  let values = ParsedValues(
+    positional: [],
+    options: [
+      "chat": ["iMessage;-;+15551234567"], "file": ["/tmp/recording.mp3"],
+      "transcription": ["Synthetic words"],
+    ],
+    flags: []
+  )
+  var touched = false
+  await #expect(throws: ParsedValuesError.self) {
+    try await SendAttachmentCommand.run(
+      values: values,
+      runtime: RuntimeOptions(parsedValues: values),
+      invokeBridge: { _, _ in
+        touched = true
+        return [:]
+      },
+      stageAttachment: { path in
+        touched = true
+        return path
+      },
+      sendMessage: { _ in touched = true }
+    )
+  }
+  #expect(!touched)
+}
+
+@Test(arguments: [false, true])
+func rpcTranscriptionRequiresAudio(audio: Bool) async throws {
+  let output = TestRPCOutput()
+  var bridgeParams: [String: Any]?
+  let server = RPCServer(
+    store: try CommandTestDatabase.makeStoreForRPC(), verbose: false, output: output,
+    resolveSentMessage: { _, _, _, _ in nil },
+    invokeBridge: { _, params in
+      bridgeParams = params
+      return ["messageGuid": "synthetic-guid"]
+    },
+    stageAttachment: { path in path },
+    stageAudioAttachment: { _ in "/tmp/staged-voice.caf" }
+  )
+  let request: [String: Any] = [
+    "jsonrpc": "2.0", "id": "transcription", "method": "send.attachment",
+    "params": [
+      "chat_id": 1, "file": "/tmp/source.mp3", "audio": audio,
+      "transcription": "Synthetic words",
+    ],
+  ]
+  await server.handleLineForTesting(
+    String(decoding: try JSONSerialization.data(withJSONObject: request), as: UTF8.self))
+  #expect(bridgeParams?["transcription"] as? String == (audio ? "Synthetic words" : nil))
+  #expect(output.errors.isEmpty == audio)
+}

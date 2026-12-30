@@ -98,6 +98,9 @@ the expected audio representation.
 
 The original file is unchanged. The prepared CAF follows the same staged-copy
 lifetime described above, because Messages may read it after bridge acknowledgment.
+Add `--transcription "words"` to show text under the voice message in Messages.
+It requires `--audio`. imsg sends the text you supply and does not transcribe audio.
+
 Without `--audio`, audio files remain ordinary attachments and are not transcoded.
 RPC `send.attachment` uses the same preparation when `audio`, `is_audio` or
 `as_voice` is true. Native voice messages require the bridge; `--transport
