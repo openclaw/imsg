@@ -26,6 +26,7 @@ struct MessageStoreSchema: Sendable {
   let hasDateEditedColumn: Bool
   let hasDateRetractedColumn: Bool
   let hasUnreadMessageIndex: Bool
+  let hasChatMessageDateIndex: Bool
 
   init(connection: Connection) throws {
     let messageColumns = try MessageStore.tableColumns(connection: connection, table: "message")
@@ -62,19 +63,26 @@ struct MessageStoreSchema: Sendable {
     self.hasDateEditedColumn = messageColumns.contains("date_edited")
     self.hasDateRetractedColumn = messageColumns.contains("date_retracted")
     self.hasUnreadMessageIndex = try Self.hasUnreadIndex(connection)
+    self.hasChatMessageDateIndex = try Self.leadingIndexColumns(
+      connection, table: "chat_message_join"
+    ).contains(["chat_id", "message_date"])
   }
 
   private static func hasUnreadIndex(_ connection: Connection) throws -> Bool {
-    for row in try connection.prepare(
-      "SELECT name FROM pragma_index_list('message') WHERE partial = 0")
-    {
-      guard let name = row[0] as? String else { continue }
-      let columns = try connection.prepare(
-        "SELECT name FROM pragma_index_info(?) ORDER BY seqno LIMIT 2", name
-      ).compactMap { ($0[0] as? String)?.lowercased() }
-      if Set(columns) == Set(["is_read", "is_from_me"]) { return true }
-    }
-    return false
+    try leadingIndexColumns(connection, table: "message")
+      .contains { Set($0) == Set(["is_read", "is_from_me"]) }
+  }
+
+  private static func leadingIndexColumns(
+    _ connection: Connection, table: String
+  ) throws -> [[String]] {
+    try connection.prepare("SELECT name FROM pragma_index_list(?) WHERE partial = 0", table)
+      .compactMap { $0[0] as? String }
+      .map { name in
+        try connection.prepare(
+          "SELECT name FROM pragma_index_info(?) ORDER BY seqno LIMIT 2", name
+        ).compactMap { ($0[0] as? String)?.lowercased() }
+      }
   }
 
   init(
@@ -127,5 +135,6 @@ struct MessageStoreSchema: Sendable {
     self.hasDateEditedColumn = base.hasDateEditedColumn
     self.hasDateRetractedColumn = base.hasDateRetractedColumn
     self.hasUnreadMessageIndex = base.hasUnreadMessageIndex
+    self.hasChatMessageDateIndex = base.hasChatMessageDateIndex
   }
 }

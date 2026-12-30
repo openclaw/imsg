@@ -15,45 +15,55 @@ private struct ChatRoutingSelection {
   }
 }
 
+private struct ChatRecencySelection {
+  let lastDateColumn: String
+  let joinClause: String
+  let filterClause: String
+
+  init(schema: MessageStoreSchema) {
+    if schema.hasChatMessageJoinMessageDateColumn && schema.hasChatMessageDateIndex {
+      self.lastDateColumn =
+        "(SELECT MAX(cmj.message_date) FROM chat_message_join cmj WHERE cmj.chat_id = c.ROWID)"
+      self.joinClause = ""
+      self.filterClause =
+        "WHERE EXISTS (SELECT 1 FROM chat_message_join cmj WHERE cmj.chat_id = c.ROWID)"
+    } else if schema.hasChatMessageJoinMessageDateColumn {
+      self.lastDateColumn = "MAX(cmj.message_date)"
+      self.joinClause = "JOIN chat_message_join cmj ON c.ROWID = cmj.chat_id"
+      self.filterClause = "GROUP BY c.ROWID"
+    } else {
+      self.lastDateColumn = "MAX(m.date)"
+      self.joinClause = """
+        JOIN chat_message_join cmj ON c.ROWID = cmj.chat_id
+        JOIN message m ON m.ROWID = cmj.message_id
+        """
+      self.filterClause = "GROUP BY c.ROWID"
+    }
+  }
+}
+
 private struct ListChatsQuery {
   let sql: String
   let bindings: [Binding?]
 
   init(limit: Int, offset: Int = 0, unreadOnly: Bool, schema: MessageStoreSchema) {
     let routing = ChatRoutingSelection(schema: schema)
+    let recency = ChatRecencySelection(schema: schema)
     let unreadSelection = UnreadChatSelection(enabled: unreadOnly)
-    if schema.hasChatMessageJoinMessageDateColumn {
-      self.sql = """
-        SELECT c.ROWID AS chat_rowid, IFNULL(NULLIF(c.display_name, ''), c.chat_identifier) AS name,
-               c.chat_identifier AS chat_identifier, c.service_name AS service_name,
-               MAX(cmj.message_date) AS last_date,
-               \(routing.accountIDColumn) AS account_id,
-               \(routing.accountLoginColumn) AS account_login,
-               \(routing.lastAddressedHandleColumn) AS last_addressed_handle
-        FROM chat c
-        JOIN chat_message_join cmj ON c.ROWID = cmj.chat_id
-        \(unreadSelection.joinClause)
-        GROUP BY c.ROWID
-        ORDER BY last_date DESC, c.ROWID DESC
-        LIMIT ? OFFSET ?
-        """
-    } else {
-      self.sql = """
-        SELECT c.ROWID AS chat_rowid, IFNULL(NULLIF(c.display_name, ''), c.chat_identifier) AS name,
-               c.chat_identifier AS chat_identifier, c.service_name AS service_name,
-               MAX(m.date) AS last_date,
-               \(routing.accountIDColumn) AS account_id,
-               \(routing.accountLoginColumn) AS account_login,
-               \(routing.lastAddressedHandleColumn) AS last_addressed_handle
-        FROM chat c
-        JOIN chat_message_join cmj ON c.ROWID = cmj.chat_id
-        JOIN message m ON m.ROWID = cmj.message_id
-        \(unreadSelection.joinClause)
-        GROUP BY c.ROWID
-        ORDER BY last_date DESC, c.ROWID DESC
-        LIMIT ? OFFSET ?
-        """
-    }
+    self.sql = """
+      SELECT c.ROWID AS chat_rowid, IFNULL(NULLIF(c.display_name, ''), c.chat_identifier) AS name,
+             c.chat_identifier AS chat_identifier, c.service_name AS service_name,
+             \(recency.lastDateColumn) AS last_date,
+             \(routing.accountIDColumn) AS account_id,
+             \(routing.accountLoginColumn) AS account_login,
+             \(routing.lastAddressedHandleColumn) AS last_addressed_handle
+      FROM chat c
+      \(recency.joinClause)
+      \(unreadSelection.joinClause)
+      \(recency.filterClause)
+      ORDER BY last_date DESC, c.ROWID DESC
+      LIMIT ? OFFSET ?
+      """
     self.bindings = [limit, offset]
   }
 }
