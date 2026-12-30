@@ -135,6 +135,7 @@ struct MessagePayload: Codable {
   let sender: String
   let senderName: String?
   let isFromMe: Bool
+  let service: String?
   let text: String
   let createdAt: String
   let attachments: [AttachmentPayload]
@@ -180,6 +181,7 @@ struct MessagePayload: Codable {
     self.sender = message.sender
     self.senderName = senderName
     self.isFromMe = message.isFromMe
+    self.service = message.service.isEmpty ? nil : message.service
     self.text = message.text
     self.createdAt = CLIISO8601.format(message.date)
     self.attachments =
@@ -232,6 +234,7 @@ struct MessagePayload: Codable {
     case sender
     case senderName = "sender_name"
     case isFromMe = "is_from_me"
+    case service
     case text
     case createdAt = "created_at"
     case attachments
