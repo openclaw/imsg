@@ -10,6 +10,7 @@ func releaseWorkflowPackagesUniversalBuildOutput() throws {
       "uses: openclaw/release-workflows/.github/workflows/release-swift-cli.yml@99313604435007b1bf10d809cf997a12458001e5"
     ))
   #expect(workflow.contains("dry_run: ${{ inputs.dry_run }}"))
+  #expect(workflow.contains("prepare-script: \"\""))
   #expect(workflow.contains("minimum-macos-version: 14"))
   #expect(workflow.contains("macos-archive-name: imsg-macos.zip"))
   #expect(workflow.contains("helper-name: imsg-bridge-helper.dylib"))
@@ -57,16 +58,6 @@ func linuxReleaseStaticallyLinksSwiftRuntime() throws {
   let script = try readRepositoryFile("scripts/build-linux.sh")
 
   #expect(script.contains("--static-swift-stdlib"))
-}
-
-@Test
-func dependencyPatchTargetsPhoneNumberKitV5BundleResource() throws {
-  let script = try readRepositoryFile("scripts/patch-deps.sh")
-
-  #expect(script.contains("PhoneNumberKit/Sources/PhoneNumberKit/Bundle+Resources.swift"))
-  #expect(!script.contains("PhoneNumberKit/PhoneNumberKit/Bundle+Resources.swift"))
-  #expect(script.contains("PhoneNumberKit bundle resource patch target is missing"))
-  #expect(script.contains("Bundle.main.bundleURL.resolvingSymlinksInPath()"))
 }
 
 @Test

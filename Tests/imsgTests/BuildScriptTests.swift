@@ -34,73 +34,37 @@ private func runBuildTool(_ executable: String, _ arguments: [String], at root: 
 }
 
 @Test
-func dependencyPatchesUseSelectedScratchDirectoryAndAreIdempotent() throws {
-  let root = try buildFixture()
-  defer { try? FileManager.default.removeItem(at: root) }
-  let scratch = root.appendingPathComponent("custom scratch")
-  let phone = scratch.appendingPathComponent(
-    "checkouts/PhoneNumberKit/Sources/PhoneNumberKit/Bundle+Resources.swift")
-  try FileManager.default.createDirectory(
-    at: phone.deletingLastPathComponent(), withIntermediateDirectories: true)
-  try "#if DEBUG && SWIFT_PACKAGE\nBundle.main.bundleURL,\n#endif\n".write(
-    to: phone, atomically: true, encoding: .utf8)
-  let script = buildScriptRoot.appendingPathComponent("scripts/patch-deps.sh").path
-  _ = try runBuildTool("/bin/bash", [script, scratch.path], at: root)
-  let patchedPhone = try String(contentsOf: phone, encoding: .utf8)
-  #expect(!patchedPhone.contains("DEBUG &&"))
-  #expect(
-    patchedPhone.contains("Bundle.main.bundleURL.resolvingSymlinksInPath()"))
-  _ = try runBuildTool("/bin/bash", [script, scratch.path], at: root)
-  #expect(try String(contentsOf: phone, encoding: .utf8) == patchedPhone)
-  #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent(".build").path))
-}
-
-@Test
-func releasePhoneResourceLocatorResolvesExecutableSymlinks() throws {
+func releasePhoneMetadataFollowsExecutableSymlinks() throws {
   let root = try buildFixture()
   defer { try? FileManager.default.removeItem(at: root) }
   let product = root.appendingPathComponent("product")
   let links = root.appendingPathComponent("links")
-  let bundle = product.appendingPathComponent("PhoneNumberKit_PhoneNumberKit.bundle")
-  for directory in [bundle, links] {
+  let resources = product.appendingPathComponent(
+    "PhoneNumberKit_PhoneNumberKit.bundle/Contents/Resources")
+  for directory in [resources, links] {
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
   }
-  let upstreamSource = buildScriptRoot.appendingPathComponent(
-    ".build/checkouts/PhoneNumberKit/Sources/PhoneNumberKit/Bundle+Resources.swift")
-  let scratch = root.appendingPathComponent("scratch")
-  let source = scratch.appendingPathComponent(
-    "checkouts/PhoneNumberKit/Sources/PhoneNumberKit/Bundle+Resources.swift")
-  try FileManager.default.createDirectory(
-    at: source.deletingLastPathComponent(), withIntermediateDirectories: true)
-  try FileManager.default.copyItem(at: upstreamSource, to: source)
-  _ = try runBuildTool(
-    "/bin/bash",
-    [buildScriptRoot.appendingPathComponent("scripts/patch-deps.sh").path, scratch.path],
-    at: root)
-  let shim = root.appendingPathComponent("LegacyAccessor.swift")
+  let metadata = #"{"source":"packaged"}"#
+  try metadata.write(
+    to: resources.appendingPathComponent("PhoneNumberMetadata.json"), atomically: true,
+    encoding: .utf8)
+  let source = buildScriptRoot.appendingPathComponent("Sources/IMsgCore/PhoneNumberMetadata.swift")
+  let main = root.appendingPathComponent("main.swift")
   try """
   import Foundation
-  extension Bundle {
-    static let module: Bundle = {
-      let path = Bundle.main.bundleURL.appendingPathComponent("PhoneNumberKit_PhoneNumberKit.bundle")
-      guard let bundle = Bundle(url: path) else { fatalError("legacy resource lookup failed") }
-      return bundle
-    }()
+  if let url = packagedPhoneNumberMetadataURL() {
+    FileHandle.standardOutput.write(try Data(contentsOf: url))
   }
-  """.write(to: shim, atomically: true, encoding: .utf8)
-  let main = root.appendingPathComponent("main.swift")
-  try "import Foundation\nprint(Bundle.phoneNumberKit.bundleURL.resolvingSymlinksInPath().path)\n"
-    .write(to: main, atomically: true, encoding: .utf8)
+  """.write(to: main, atomically: true, encoding: .utf8)
   let binary = product.appendingPathComponent("resource-probe")
   _ = try runBuildTool(
     "/usr/bin/xcrun",
-    ["swiftc", "-D", "SWIFT_PACKAGE", source.path, shim.path, main.path, "-o", binary.path],
+    ["swiftc", "-O", source.path, main.path, "-o", binary.path],
     at: root)
   let link = links.appendingPathComponent("resource-probe")
   try FileManager.default.createSymbolicLink(at: link, withDestinationURL: binary)
-  let output = try runBuildTool(link.path, [], at: root)
-  #expect(
-    output.trimmingCharacters(in: .whitespacesAndNewlines) == bundle.resolvingSymlinksInPath().path)
+  #expect(try runBuildTool(binary.path, [], at: root) == metadata)
+  #expect(try runBuildTool(link.path, [], at: root) == metadata)
 }
 
 @Test
