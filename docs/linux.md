@@ -94,8 +94,6 @@ The Linux build requires Swift 6.2 or newer:
 git clone https://github.com/openclaw/imsg.git
 cd imsg
 scripts/generate-version.sh
-swift package resolve
-scripts/patch-deps.sh
 scripts/build-linux.sh
 mkdir -p /tmp/imsg-linux
 tar -xzf dist/imsg-linux-x86_64.tar.gz -C /tmp/imsg-linux

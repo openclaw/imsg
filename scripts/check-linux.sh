@@ -11,8 +11,6 @@ sudo docker run --rm -v "$ROOT:/workspace" -w /workspace swift:6.4.4-noble@sha25
   apt-get update
   apt-get install -y --no-install-recommends python3
   scripts/generate-version.sh
-  swift package resolve
-  scripts/patch-deps.sh
   swift test -j 2
   scripts/test-rpc-library.sh
   swift build -j 2 --product imsg

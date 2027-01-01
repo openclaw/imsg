@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Build imsg without modifying the PhoneNumberKit checkout. On macOS, imsg follows executable symlinks to find the packaged phone number metadata.
 - Keep names and attachment labels on one line and show control characters as printable codes. Message bodies retain tabs and line breaks, and decoded JSON values stay the same.
 
 ## 0.22.3 - 2026-12-22

@@ -25,8 +25,6 @@ test:
 	node --test scripts/build-docs-site.test.mjs
 	$(MAKE) test-helper
 	scripts/generate-version.sh
-	swift package resolve
-	scripts/patch-deps.sh
 	swift test
 
 test-helper:
@@ -83,8 +81,6 @@ build-dylib:
 
 imsg:
 	scripts/generate-version.sh
-	swift package resolve
-	scripts/patch-deps.sh
 	swift package clean
 	swift build -c debug --product imsg
 	./.build/debug/imsg $(ARGS)

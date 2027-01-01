@@ -34,7 +34,7 @@ make build
 ./bin/imsg --help
 ```
 
-`make build` creates the universal macOS binary at `bin/imsg`. It patches PhoneNumberKit’s resource lookup for each architecture so the executable can find its bundles through a symlink. Keep the generated resource bundles beside the executable when installing it elsewhere. The CLI and helper both target macOS 14 or newer.
+`make build` creates the universal macOS binary at `bin/imsg`. Keep the generated resource bundles beside the executable when installing it elsewhere. If you launch `imsg` through a symlink, it looks for phone number metadata beside the original executable. The CLI and helper both target macOS 14 or newer.
 
 For day-to-day development:
 
