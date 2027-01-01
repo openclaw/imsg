@@ -4,14 +4,14 @@ import Testing
 
 @testable import IMsgCore
 
-private enum ReactionTestDatabase {
+enum ReactionTestDatabase {
   static func appleEpoch(_ date: Date) -> Int64 {
     let seconds = date.timeIntervalSince1970 - MessageStore.appleEpochOffset
     return Int64(seconds * 1_000_000_000)
   }
 
-  static func makeConnection() throws -> Connection {
-    let db = try Connection(.inMemory)
+  static func makeConnection(path: String? = nil) throws -> Connection {
+    let db = try path.map { try Connection($0) } ?? Connection(.inMemory)
     try db.execute(
       """
       CREATE TABLE message (
@@ -445,4 +445,42 @@ private func reactionSnapshot(_ store: MessageStore, bulk: Bool) throws -> [Reac
     return try store.reactions(for: messages)[1] ?? []
   }
   return try store.reactions(for: 1)
+}
+
+@Test
+func reactionLookupFindsReferencesFromTheIndexAlone() throws {
+  let db = try Connection(.inMemory)
+  try MessageDatabaseFixture.createSchema(db, options: .init(includeReactionColumns: true))
+  try db.execute(
+    """
+    CREATE INDEX message_idx_associated_message ON message(associated_message_guid)
+      WHERE associated_message_guid IS NOT NULL
+    """)
+  let sql = MessageStore.associatedMessageReferencesSQL
+  let plan = try db.prepare("EXPLAIN QUERY PLAN \(sql)").map { $0[3] as? String ?? "" }
+  #expect(plan.count == 1)
+  #expect(plan.first?.contains("USING COVERING INDEX message_idx_associated_message") == true)
+}
+
+@Test
+func bulkReactionsAreAllReturnedWhenTheyFillSeveralQueries() throws {
+  let db = try ReactionTestDatabase.makeConnection()
+  for rowID in 1...1_001 {
+    try db.run(
+      """
+      INSERT INTO message(ROWID, handle_id, text, guid, date, is_from_me)
+      VALUES (?, 1, 'message', ?, ?, 0)
+      """, rowID, "guid-\(rowID)", rowID)
+    try db.run("INSERT INTO chat_message_join VALUES (1, ?)", rowID)
+    try db.run(
+      """
+      INSERT INTO message(
+        ROWID, handle_id, text, guid, associated_message_guid, associated_message_type, date, is_from_me)
+      VALUES (?, 2, '', ?, ?, 2000, ?, 0)
+      """, rowID + 10_000, "reaction-\(rowID)", "p:0/guid-\(rowID)", rowID + 10_000)
+  }
+  let store = try MessageStore(connection: db, path: ":memory:")
+  let reactions = try store.reactions(for: try store.messages(chatID: 1, limit: 2_000))
+  #expect(reactions.count == 1_001)
+  #expect(reactions.allSatisfy { $0.value.map(\.rowID) == [$0.key + 10_000] })
 }

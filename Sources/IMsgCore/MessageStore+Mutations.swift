@@ -10,6 +10,8 @@ struct MessageMutationStamp: Equatable {
   let edited: Int64
   let retracted: Int64
 
+  var isSet: Bool { edited > 0 || retracted > 0 }
+
   func event(since previous: Self?) -> Message.MutationEvent? {
     if retracted > 0 {
       return retracted != previous?.retracted ? .unsent : nil
@@ -37,6 +39,15 @@ extension MessageMutationStamp {
   }
 }
 
+struct MessageMutationWindow {
+  let rowIDs: ClosedRange<Int64>
+  let stamps: [Int64: MessageMutationStamp]
+
+  var olderRowsEnd: Int64? {
+    rowIDs.lowerBound == .min ? nil : rowIDs.lowerBound - 1
+  }
+}
+
 extension MessageStore {
   func mutationDatabaseVersion() throws -> MessageDatabaseVersion {
     try withConnection { db in
@@ -46,7 +57,55 @@ extension MessageStore {
     }
   }
 
-  func mutationStamps(chatID: Int64?) throws -> [Int64: MessageMutationStamp] {
+  func mutationSnapshot() -> MessageStore? {
+    guard schema.hasDateEditedColumn || schema.hasDateRetractedColumn,
+      let mode = try? withConnection({ try $0.scalar("PRAGMA journal_mode") as? String }),
+      mode == "wal", let snapshot = try? MessageStore(path: path)
+    else { return nil }
+    do {
+      try snapshot.withConnection { db in
+        try db.execute("BEGIN")
+        _ = try db.scalar("SELECT ROWID FROM message LIMIT 1")
+      }
+      return snapshot
+    } catch {
+      return nil
+    }
+  }
+
+  func newestMutationWindow(chatID: Int64?, rowLimit: Int) throws -> MessageMutationWindow {
+    guard schema.hasDateEditedColumn || schema.hasDateRetractedColumn else {
+      return MessageMutationWindow(rowIDs: .min ... .max, stamps: [:])
+    }
+    return try withConnection { db in
+      let nextOlderRow =
+        try db.scalar(
+          "SELECT ROWID FROM message ORDER BY ROWID DESC LIMIT 1 OFFSET ?", rowLimit) as? Int64
+      let rowIDs = (nextOlderRow.map { $0 + 1 } ?? .min)...Int64.max
+      return MessageMutationWindow(
+        rowIDs: rowIDs, stamps: try mutationStamps(chatID: chatID, rowIDs: rowIDs))
+    }
+  }
+
+  func oldestMutationWindow(chatID: Int64?, in rowIDs: ClosedRange<Int64>, rowLimit: Int) throws
+    -> MessageMutationWindow
+  {
+    try withConnection { db in
+      let nextNewerRow =
+        try db.scalar(
+          """
+          SELECT ROWID FROM message WHERE ROWID BETWEEN ? AND ?
+          ORDER BY ROWID LIMIT 1 OFFSET ?
+          """, rowIDs.lowerBound, rowIDs.upperBound, rowLimit) as? Int64
+      let window = rowIDs.lowerBound...(nextNewerRow.map { $0 - 1 } ?? rowIDs.upperBound)
+      return MessageMutationWindow(
+        rowIDs: window, stamps: try mutationStamps(chatID: chatID, rowIDs: window))
+    }
+  }
+
+  func mutationStamps(chatID: Int64?, rowIDs: ClosedRange<Int64> = .min ... .max) throws
+    -> [Int64: MessageMutationStamp]
+  {
     guard schema.hasDateEditedColumn || schema.hasDateRetractedColumn else { return [:] }
     let edited = schema.hasDateEditedColumn ? "m.date_edited" : "0"
     let retracted = schema.hasDateRetractedColumn ? "m.date_retracted" : "0"
@@ -63,8 +122,9 @@ extension MessageStore {
       for row in try db.prepare(
         """
         SELECT m.ROWID, COALESCE(\(edited), 0), COALESCE(\(retracted), 0), \(summaryInfo)
-        FROM message m WHERE (\(edited) > 0 OR \(retracted) > 0) \(scope)
-        """, chatID.map { [$0 as Binding?] } ?? [])
+        FROM message m WHERE (\(edited) > 0 OR \(retracted) > 0)
+          AND m.ROWID BETWEEN ? AND ? \(scope)
+        """, [rowIDs.lowerBound, rowIDs.upperBound] + (chatID.map { [$0 as Binding?] } ?? []))
       {
         guard let rowID = row[0] as? Int64 else { continue }
         stamps[rowID] = MessageMutationStamp(

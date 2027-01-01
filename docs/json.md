@@ -152,6 +152,10 @@ the original message, including its original creation date. Timestamp changes
 are compared per row, so delayed iCloud updates and equal timestamps on different
 rows are not skipped.
 
+The newest 2,000 rows, across all chats and including reactions, are checked for
+changes first. Older rows are checked in the background, so their edits and
+unsends can arrive after newer messages.
+
 ### Opt-in edit history
 
 `history --edit-history` and `watch --edit-history` add `edit_history` and

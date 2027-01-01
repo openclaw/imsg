@@ -82,6 +82,7 @@ struct DecodedMessageRow {
   let balloonBundleID: String
   let poll: MessagePollEvent?
   let isRead: Bool?
+  let mutationStamp: MessageMutationStamp
   let editedAt: Date?
   let unsentAt: Date?
   let dateRead: Date?
@@ -97,6 +98,7 @@ struct PollOptionTextCache {
 struct MessagesAfterBatch {
   let messages: [Message]
   let maxScannedRowID: Int64
+  let mutationStamps: [Int64: MessageMutationStamp]
 }
 
 struct MessageRowSelection {

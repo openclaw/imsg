@@ -4,28 +4,6 @@ import Testing
 
 @testable import IMsgCore
 
-private func mutationFixture() throws -> MessageStore {
-  let db = try Connection(.inMemory)
-  try MessageDatabaseFixture.createSchema(
-    db,
-    options: .init(
-      includeAttributedBody: true, includeReactionColumns: true,
-      includeMessageSummaryInfo: true, includeMutationDates: true))
-  try db.run(
-    "INSERT INTO chat(ROWID, chat_identifier, guid) VALUES (1, 'one', 'chat-one'), (2, 'two', 'chat-two')"
-  )
-  try db.run("INSERT INTO handle(ROWID, id) VALUES (1, '+15551234567')")
-  for rowID in 1...3 {
-    try db.run(
-      """
-      INSERT INTO message(ROWID, handle_id, text, guid, date, is_from_me, service)
-      VALUES (?, 1, 'original', ?, 1000000000, 0, 'iMessage')
-      """, rowID, "message-\(rowID)")
-    try db.run("INSERT INTO chat_message_join VALUES (?, ?)", rowID == 3 ? 2 : 1, rowID)
-  }
-  return try MessageStore(connection: db, path: ":memory:")
-}
-
 @Test
 func historyUsesEditedAttributedBodyAndClearsUnsentContent() throws {
   let store = try mutationFixture()

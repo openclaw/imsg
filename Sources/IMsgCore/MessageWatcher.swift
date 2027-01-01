@@ -48,22 +48,28 @@ public struct MessageWatcherOverflowError: Error, Sendable, Equatable {
 }
 
 public final class MessageWatcher: Sendable {
+  static let defaultMutationWindowSize = 2_000
+
   private let store: MessageStore
+  private let mutationWindowSize: Int
   private let didPoll: @Sendable () -> Void
   private let willYield: (@Sendable (Message) -> Void)?
 
   public init(store: MessageStore) {
     self.store = store
+    self.mutationWindowSize = Self.defaultMutationWindowSize
     self.didPoll = {}
     self.willYield = nil
   }
 
   init(
     store: MessageStore,
+    mutationWindowSize: Int = MessageWatcher.defaultMutationWindowSize,
     didPoll: @escaping @Sendable () -> Void,
     willYield: (@Sendable (Message) -> Void)? = nil
   ) {
     self.store = store
+    self.mutationWindowSize = mutationWindowSize
     self.didPoll = didPoll
     self.willYield = willYield
   }
@@ -84,6 +90,7 @@ public final class MessageWatcher: Sendable {
         sinceRowID: sinceRowID,
         configuration: configuration,
         filter: filter,
+        mutationWindowSize: mutationWindowSize,
         didPoll: didPoll,
         willYield: willYield,
         continuation: continuation
@@ -114,8 +121,8 @@ private final class WatchState: @unchecked Sendable {
   private let continuation: AsyncThrowingStream<Message, Error>.Continuation
   private let queue = DispatchQueue(label: "imsg.watch", qos: .userInitiated)
 
-  private var mutationDatabaseVersion: MessageDatabaseVersion?
-  private var mutationStamps: [Int64: MessageMutationStamp] = [:]
+  private var mutations: MessageMutationTracker
+  private var mutationSweepScheduled = false
   private var cursor: Int64
   private var resumeAfterRowID: Int64
   private var urlBalloonDedupe = URLBalloonDedupeState()
@@ -144,6 +151,7 @@ private final class WatchState: @unchecked Sendable {
     sinceRowID: Int64?,
     configuration: MessageWatcherConfiguration,
     filter: MessageFilter,
+    mutationWindowSize: Int,
     didPoll: @escaping @Sendable () -> Void,
     willYield: (@Sendable (Message) -> Void)?,
     continuation: AsyncThrowingStream<Message, Error>.Continuation
@@ -152,6 +160,9 @@ private final class WatchState: @unchecked Sendable {
     self.chatID = chatID
     self.configuration = configuration
     self.filter = filter
+    self.mutations = MessageMutationTracker(
+      store: store, chatID: chatID, windowSize: mutationWindowSize,
+      batchLimit: configuration.batchLimit)
     self.didPoll = didPoll
     self.willYield = willYield
     self.continuation = continuation
@@ -162,7 +173,7 @@ private final class WatchState: @unchecked Sendable {
   func start() {
     queue.async {
       do {
-        self.mutationStamps = try self.store.mutationStamps(chatID: self.chatID)
+        if self.configuration.batchLimit > 0 { try self.mutations.recordBaseline() }
         if self.cursor == 0 {
           self.cursor = try self.store.maxRowID()
           self.resumeAfterRowID = self.cursor
@@ -299,6 +310,7 @@ private final class WatchState: @unchecked Sendable {
         limit: configuration.batchLimit,
         includeReactions: configuration.includeReactions
       )
+      mutations.recordArrivals(batch.mutationStamps)
       for message in batch.messages {
         switch yieldDecision(for: message) {
         case .yield:
@@ -345,51 +357,46 @@ private final class WatchState: @unchecked Sendable {
 
   private func pollMutations() throws {
     guard configuration.batchLimit > 0 else { return }
-    let version = try store.mutationDatabaseVersion()
-    guard version != mutationDatabaseVersion else { return }
-    let current = try store.mutationStamps(chatID: chatID)
-    mutationStamps = mutationStamps.filter { current[$0.key] != nil }
-    for (rowID, stamp) in current where rowID > cursor {
-      mutationStamps[rowID] = stamp
+    let finished = try mutations.checkNewestRows(through: cursor, report: reportMutation)
+    guard !stopped else { return }
+    if !finished { queue.async { self.poll() } }
+    scheduleMutationSweep()
+  }
+
+  private func scheduleMutationSweep() {
+    guard mutations.hasOlderRowsToCheck, !mutationSweepScheduled else { return }
+    mutationSweepScheduled = true
+    queue.async {
+      self.mutationSweepScheduled = false
+      self.sweepOlderMutations()
     }
-    var processed = 0
-    for rowID in current.keys.sorted() {
-      guard let stamp = current[rowID], stamp != mutationStamps[rowID] else { continue }
-      guard rowID <= cursor else { continue }
-      if processed >= configuration.batchLimit {
-        queue.async { self.poll() }
-        return
-      }
-      processed += 1
-      guard
-        let (loadedMessage, actualStamp) = try store.mutationMessage(rowID: rowID, chatID: chatID)
-      else {
-        mutationStamps[rowID] = stamp
-        continue
-      }
-      var message = loadedMessage
-      guard message.chatID > 0 else { continue }
-      let event = actualStamp.event(since: mutationStamps[rowID])
-      mutationStamps[rowID] = actualStamp
-      guard let event, filter.allows(message),
-        configuration.includeReactions || !message.isReaction
-      else { continue }
-      message.mutationEvent = event
-      switch continuation.yield(message) {
-      case .enqueued:
-        break
-      case .dropped:
-        finish(throwing: MessageWatcherOverflowError(resumeAfterRowID: resumeAfterRowID))
-        return
-      case .terminated:
-        stopSources()
-        return
-      @unknown default:
-        stopSources()
-        return
-      }
+  }
+
+  private func sweepOlderMutations() {
+    guard !stopped else { return }
+    do {
+      try mutations.checkOlderRows(through: cursor, report: reportMutation)
+      guard !stopped else { return }
+      scheduleMutationSweep()
+      if mutations.needsCheck { schedulePoll() }
+    } catch {
+      finish(throwing: error)
     }
-    mutationDatabaseVersion = version
+  }
+
+  private func reportMutation(_ message: Message) -> Bool {
+    guard filter.allows(message), configuration.includeReactions || !message.isReaction else {
+      return true
+    }
+    switch continuation.yield(message) {
+    case .enqueued:
+      return true
+    case .dropped:
+      finish(throwing: MessageWatcherOverflowError(resumeAfterRowID: resumeAfterRowID))
+    default:
+      stopSources()
+    }
+    return false
   }
 
   private func finish(throwing error: Error) {
@@ -400,6 +407,7 @@ private final class WatchState: @unchecked Sendable {
   private func stopSources() {
     guard !stopped else { return }
     stopped = true
+    queue.async { self.mutations.releaseSnapshot() }
     #if os(macOS)
       for registration in fileSources.values {
         registration.source.cancel()

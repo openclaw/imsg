@@ -2,7 +2,12 @@ import Foundation
 import SQLite
 
 extension MessageStore {
-  private static let bulkAttachmentBatchSize = 500
+  private static let bulkQueryBatchSize = 500
+  static let associatedMessageReferencesSQL = """
+    SELECT ROWID AS reaction_rowid, associated_message_guid
+    FROM message
+    WHERE associated_message_guid > ''
+    """
 
   public func attachments(
     for messageIDs: [Int64],
@@ -12,8 +17,8 @@ extension MessageStore {
     guard !uniqueIDs.isEmpty else { return [:] }
 
     var metasByMessageID: [Int64: [AttachmentMeta]] = [:]
-    for start in stride(from: 0, to: uniqueIDs.count, by: Self.bulkAttachmentBatchSize) {
-      let end = min(start + Self.bulkAttachmentBatchSize, uniqueIDs.count)
+    for start in stride(from: 0, to: uniqueIDs.count, by: Self.bulkQueryBatchSize) {
+      let end = min(start + Self.bulkQueryBatchSize, uniqueIDs.count)
       let batch = Array(uniqueIDs[start..<end])
       let placeholders = Array(repeating: "?", count: batch.count).joined(separator: ",")
       let sql = """
@@ -66,29 +71,42 @@ extension MessageStore {
     let bodyColumn = schema.hasAttributedBody ? "r.attributedBody" : "NULL"
     let destinationCallerColumn = schema.hasDestinationCallerID ? "r.destination_caller_id" : "NULL"
     let emojiColumn = schema.hasAssociatedMessageEmojiColumn ? "r.associated_message_emoji" : "NULL"
-    // A reaction can be joined to a different chat than its target. Scan the indexed
-    // associated-message rows once, then match only the requested GUIDs in memory.
-    let sql = """
-      SELECT r.ROWID AS reaction_rowid, r.associated_message_guid AS associated_message_guid,
-             r.associated_message_type AS associated_message_type, h.id AS sender,
-             r.is_from_me AS is_from_me, r.date AS date, IFNULL(r.text, '') AS text,
+    let selectSQL = """
+      SELECT r.ROWID AS reaction_rowid, r.associated_message_type AS associated_message_type,
+             h.id AS sender, r.is_from_me AS is_from_me, r.date AS date,
+             IFNULL(r.text, '') AS text,
              \(destinationCallerColumn) AS destination_caller_id, \(bodyColumn) AS body,
              \(emojiColumn) AS associated_emoji
       FROM message r
       LEFT JOIN handle h ON r.handle_id = h.ROWID
-      WHERE r.associated_message_guid IS NOT NULL
-        AND r.associated_message_guid != ''
-        AND \(reactionPredicate("r.associated_message_type"))
+      WHERE \(reactionPredicate("r.associated_message_type"))
       """
 
     try withConnection { db in
-      let rows = try db.prepareRowIterator(sql)
-      while let row = try rows.failableNext() {
-        let associatedGUID = try stringValue(row, "associated_message_guid")
-        let baseGUID = normalizeAssociatedGUID(associatedGUID).lowercased()
-        guard let messageID = messageIDByGUID[baseGUID] else { continue }
-
-        matchedRows.append(try decodeReactionRow(row, messageID: messageID))
+      try db.transaction(.deferred) {
+        var messageIDByReactionID: [Int64: Int64] = [:]
+        let references = try db.prepareRowIterator(Self.associatedMessageReferencesSQL)
+        while let row = try references.failableNext() {
+          let associatedGUID = try stringValue(row, "associated_message_guid")
+          let baseGUID = normalizeAssociatedGUID(associatedGUID).lowercased()
+          guard let messageID = messageIDByGUID[baseGUID],
+            let rowID = try int64Value(row, "reaction_rowid")
+          else { continue }
+          messageIDByReactionID[rowID] = messageID
+        }
+        let reactionIDs = messageIDByReactionID.keys.sorted()
+        for start in stride(from: 0, to: reactionIDs.count, by: Self.bulkQueryBatchSize) {
+          let batch = reactionIDs[start..<min(start + Self.bulkQueryBatchSize, reactionIDs.count)]
+          let placeholders = Array(repeating: "?", count: batch.count).joined(separator: ",")
+          let rows = try db.prepareRowIterator(
+            "\(selectSQL) AND r.ROWID IN (\(placeholders))", bindings: batch.map { $0 })
+          while let row = try rows.failableNext() {
+            guard let rowID = try int64Value(row, "reaction_rowid"),
+              let messageID = messageIDByReactionID[rowID]
+            else { continue }
+            matchedRows.append(try decodeReactionRow(row, messageID: messageID))
+          }
+        }
       }
     }
     matchedRows.sort {
