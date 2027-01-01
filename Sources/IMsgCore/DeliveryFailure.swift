@@ -28,6 +28,7 @@ public struct DeliveryFailure: Error, Sendable, Equatable, CustomStringConvertib
   public let transport: DeliveryTransport
   public let operation: String
   public let detail: String
+  var request: BridgeRequestPublication?
 
   public init(
     disposition: DeliveryDisposition,
@@ -42,6 +43,18 @@ public struct DeliveryFailure: Error, Sendable, Equatable, CustomStringConvertib
   }
 
   public var retrySafe: Bool { disposition == .notStarted }
+
+  public static func == (lhs: Self, rhs: Self) -> Bool {
+    lhs.disposition == rhs.disposition && lhs.transport == rhs.transport
+      && lhs.operation == rhs.operation && lhs.detail == rhs.detail
+  }
+
+  package var isStillInFlight: Bool {
+    guard disposition == .stillInFlight else { return false }
+    guard let request else { return true }
+    return IMsgBridgeClient.shared.requestQueueState(
+      inboxDir: request.inboxDirectory, id: request.id) != .absent
+  }
 
   public var description: String {
     let retryGuidance =

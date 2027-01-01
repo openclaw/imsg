@@ -52,8 +52,11 @@ actor RPCScheduler {
 
     let requestLane = lane(for: line)
     if requestLane == .mutation, let mutationPoison {
-      server.rejectMutationBlocked(line, poison: mutationPoison)
-      return
+      guard !mutationPoison.isStillInFlight else {
+        server.rejectMutationBlocked(line, poison: mutationPoison)
+        return
+      }
+      self.mutationPoison = nil
     }
 
     outstanding += 1
@@ -126,7 +129,7 @@ actor RPCScheduler {
   private func completeMutation(_ result: RPCExecutionResult) {
     outstanding -= 1
     if case .deliveryFailure(let failure) = result,
-      failure.disposition == .stillInFlight,
+      failure.isStillInFlight,
       mutationPoison == nil
     {
       mutationPoison = failure

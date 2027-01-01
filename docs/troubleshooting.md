@@ -77,9 +77,10 @@ transport may already have sent the message. Check Messages/history before
 taking another action. Only `not_started` is retry-safe.
 
 For JSON-RPC, `still_in_flight` also blocks queued and future mutations with
-`-32004` while reads and watch control keep working. Resolve the outstanding
-operation as best you can, then restart the supervised `imsg rpc` child to
-clear the process-local mutation-lane poison. Do not repeatedly submit the
+`-32004` while reads and watch control keep working. Mutations work again once
+Messages finishes the outstanding operation. If they stay blocked, resolve that
+operation as best you can, then restart the supervised `imsg rpc` child to clear
+the process-local mutation-lane poison. Do not repeatedly submit the
 same send to the blocked child.
 
 ## `imsg watch` goes silent after a while
