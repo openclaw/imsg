@@ -92,7 +92,7 @@ jobs:
       pull-requests: write
       statuses: read
     # v1.13.1; preserve the immutable workflow revision.
-    uses: openclaw/release-workflows/.github/workflows/release-swift-cli.yml@99313604435007b1bf10d809cf997a12458001e5
+    uses: openclaw/release-workflows/.github/workflows/release-swift-cli.yml@e8219d04aef4d5ce2257d8adb1625da9b6de3339
     with:
       version: ${{ inputs.version }}
       dry_run: ${{ inputs.dry_run }}
